@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const reminders = await getReminders(user.id);
   return (
-    <AppShell userName={user.name}>
+    <AppShell userName={user.name} isAdmin={user.is_staff}>
       {children}
       <ReminderNotifier reminders={reminders} />
     </AppShell>

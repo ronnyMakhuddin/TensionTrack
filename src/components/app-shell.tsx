@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BellRing, BookOpenText, FileText, House, LineChart, LogOut, Menu, Moon, Plus, Sparkles, Sun, UserRound, NotebookPen,
+  BellRing, BookOpenText, Stethoscope, FileText, House, LineChart, LogOut, Menu, Moon, Plus, Sparkles, Sun, UserRound, NotebookPen,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -43,8 +43,9 @@ function ThemeToggle({ className }: { className?: string }) {
   );
 }
 
-export function AppShell({ userName, children }: { userName: string; children: React.ReactNode }) {
+export function AppShell({ userName, isAdmin = false, children }: { userName: string; isAdmin?: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
+  const nav = isAdmin ? [...NAV, { href: "/admin", label: "Panel Perawat", icon: Stethoscope }] : NAV;
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => setMoreOpen(false), [pathname]);
   const initials = userName.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
@@ -58,7 +59,7 @@ export function AppShell({ userName, children }: { userName: string; children: R
           <Plus className="size-5" /> Catat sekarang
         </Link>
         <nav className="mt-6 flex flex-1 flex-col gap-1">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const active = isActive(pathname, item.href);
             return (
               <Link key={item.href} href={item.href}
@@ -107,7 +108,7 @@ export function AppShell({ userName, children }: { userName: string; children: R
           <BottomItem {...NAV[3]} active={isActive(pathname, "/coach")} />
           <button type="button" onClick={() => setMoreOpen(true)}
             className={cn("flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold",
-              ["/pengingat", "/info", "/laporan", "/profil"].some((h) => isActive(pathname, h)) ? "text-primary" : "text-muted-foreground")}>
+              ["/pengingat", "/info", "/laporan", "/profil", "/admin"].some((h) => isActive(pathname, h)) ? "text-primary" : "text-muted-foreground")}>
             <Menu className="size-[22px]" />
             Lainnya
           </button>
@@ -118,7 +119,7 @@ export function AppShell({ userName, children }: { userName: string; children: R
         <SheetContent side="bottom" className="rounded-t-3xl pb-10">
           <SheetHeader><SheetTitle className="text-left">Menu lainnya</SheetTitle></SheetHeader>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            {NAV.slice(4).map((item) => (
+            {nav.slice(4).map((item) => (
               <Link key={item.href} href={item.href}
                 className={cn("flex items-center gap-3 rounded-2xl border border-border/70 p-4 font-semibold transition active:scale-[.98]",
                   isActive(pathname, item.href) && "border-primary bg-accent text-accent-foreground")}>

@@ -15,6 +15,7 @@ Spesifikasi desain lengkap: [`docs/design-system.md`](docs/design-system.md) (ga
 | **Pengingat** | Jadwal obat/ukur/aktivitas per hari, notifikasi browser saat aplikasi terbuka |
 | **Info Sehat** | Edukasi + tabel kategori + tanda bahaya, kuis, resep rendah garam, latihan aman, latihan napas terpandu, suara alam, skrip relaksasi AI yang bisa dibacakan |
 | **Laporan** | Laporan 30 hari siap cetak/PDF, salin, kirim via WhatsApp ke perawat |
+| **Panel Perawat** (admin) | Daftar semua pasien diurutkan dari yang paling perlu perhatian (krisis, tensi tinggi, di atas target, jarang ukur), pencarian & filter, detail pasien: grafik 30 hari, skor, catatan gaya hidup, laporan lengkap, hubungi via WhatsApp, kelola peran admin |
 | **Profil** | Data diri, riwayat & obat, target tensi/langkah, nomor WA perawat, ganti sandi, mode gelap |
 
 ## 🛠️ Teknologi
@@ -35,7 +36,7 @@ Semua tabel berada di schema Postgres **`tension_track`** sehingga aman bila dat
 ## ☁️ Deploy ke Vercel
 
 1. Hubungkan database Neon (Storage → Neon) atau isi `DATABASE_URL` manual.
-2. Tambahkan env `AUTH_SECRET` dan `OPENROUTER_API_KEY` (key gratis di https://openrouter.ai/keys).
+2. Tambahkan env `AUTH_SECRET`, `OPENROUTER_API_KEY` (key gratis di https://openrouter.ai/keys), dan `ADMIN_EMAILS` (email akun admin/perawat).
 3. Jalankan `npm run db:migrate` sekali terhadap database produksi (atau eksekusi `db/schema.sql` di SQL Editor Neon).
 
 ## ⚠️ Disclaimer

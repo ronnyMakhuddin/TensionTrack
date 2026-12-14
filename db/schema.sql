@@ -99,3 +99,10 @@ CREATE TABLE IF NOT EXISTS tension_track.ai_messages (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ai_user_time ON tension_track.ai_messages(user_id, created_at);
+
+-- v2.1: peran admin (Ners Counselor) & nomor WA pasien
+ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'pasien';
+ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS phone text DEFAULT '';
+
+-- v2.1: peran 'admin' | 'ners' | 'pasien'; pasien dapat dihubungkan ke satu Ners Counselor
+ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS nurse_id uuid REFERENCES tension_track.users(id) ON DELETE SET NULL;
