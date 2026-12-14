@@ -1,0 +1,373 @@
+"use client";
+
+import { useActionState, useEffect, useState, useTransition } from "react";
+import ReactMarkdown from "react-markdown";
+import { Bed, Footprints, HeartPulse, Minus, Pill, Plus, Smile, Sparkles, Utensils } from "lucide-react";
+import { addActivityAction, addBpAction, addFoodAction, addMedAction, addMoodAction, addSleepAction } from "@/actions/logs";
+import { dietFeedbackAction } from "@/actions/ai";
+import { ChipGroup, Field, SubmitButton, nowLocalWIB, useActionFeedback } from "@/components/form-bits";
+import { History } from "@/components/catat/history";
+import { BpBadge } from "@/components/bp-gauge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { classifyBp } from "@/lib/bp";
+import { cn } from "@/lib/utils";
+import type { ActivityLog, BpReading, FoodLog, MedLog, MoodLog, SleepLog } from "@/lib/types";
+
+const TABS = [
+  { key: "tensi", label: "Tensi", icon: HeartPulse },
+  { key: "makan", label: "Makan", icon: Utensils },
+  { key: "aktivitas", label: "Aktivitas", icon: Footprints },
+  { key: "tidur", label: "Tidur", icon: Bed },
+  { key: "stres", label: "Stres", icon: Smile },
+  { key: "obat", label: "Obat", icon: Pill },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
+type Data = { bp: BpReading[]; food: FoodLog[]; activity: ActivityLog[]; sleep: SleepLog[]; mood: MoodLog[]; med: MedLog[] };
+
+export function LogCenter({ initialTab, data, medNames, userMeds }: {
+  initialTab?: string; data: Data; medNames: { id: string; title: string }[]; userMeds: string;
+}) {
+  const [tab, setTab] = useState<TabKey>(TABS.some((t) => t.key === initialTab) ? (initialTab as TabKey) : "tensi");
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", url);
+  }, [tab]);
+
+  return (
+    <div>
+      <div className="-mx-4 mb-5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <div className="flex w-max gap-2">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" onClick={() => setTab(t.key)} data-active={tab === t.key}
+              className="chip h-11 px-4 text-[15px]">
+              <t.icon className="size-[18px]" /> {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" key={tab}>
+        {tab === "tensi" && <BpTab rows={data.bp} />}
+        {tab === "makan" && <FoodTab rows={data.food} />}
+        {tab === "aktivitas" && <ActivityTab rows={data.activity} />}
+        {tab === "tidur" && <SleepTab rows={data.sleep} />}
+        {tab === "stres" && <MoodTab rows={data.mood} />}
+        {tab === "obat" && <MedTab rows={data.med} medNames={medNames} userMeds={userMeds} />}
+      </div>
+    </div>
+  );
+}
+
+function FormCard({ title, desc, icon: Icon, tile, children }: { title: string; desc: string; icon: React.ElementType; tile: string; children: React.ReactNode }) {
+  return (
+    <section className="card-soft h-fit p-5 animate-fade-up">
+      <div className="mb-5 flex items-center gap-3">
+        <span className={cn("icon-tile", tile)}><Icon className="size-5" /></span>
+        <div>
+          <div className="font-semibold">{title}</div>
+          <div className="text-xs text-muted-foreground">{desc}</div>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function WhenField() {
+  return (
+    <Field label="Waktu" htmlFor="when" hint="Ubah bila mencatat untuk waktu lain.">
+      <Input id="when" name="when" type="datetime-local" defaultValue={nowLocalWIB()} suppressHydrationWarning />
+    </Field>
+  );
+}
+
+/* ---------------- Tensi ---------------- */
+function Stepper({ name, label, value, setValue, min, max, unit }: { name: string; label: string; value: number | ""; setValue: (v: number | "") => void; min: number; max: number; unit: string }) {
+  const bump = (d: number) => setValue(Math.min(max, Math.max(min, (value === "" ? (name === "systolic" ? 120 : name === "diastolic" ? 80 : 75) : value) + d)));
+  return (
+    <div className="rounded-2xl bg-secondary/60 px-2 py-3 text-center">
+      <label htmlFor={name} className="section-label">{label}</label>
+      <input id={name} name={name} inputMode="numeric" value={value} placeholder="—"
+        onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 3); setValue(v === "" ? "" : Number(v)); }}
+        className="mt-1 w-full bg-transparent text-center text-3xl font-extrabold tabular-nums outline-none placeholder:text-muted-foreground/40 md:text-4xl" />
+      <div className="text-[11px] text-muted-foreground">{unit}</div>
+      <div className="mt-2 flex justify-center gap-2">
+        <button type="button" onClick={() => bump(-1)} className="flex size-9 items-center justify-center rounded-full bg-card shadow-sm active:scale-95" aria-label={`Kurangi ${label}`}><Minus className="size-4" /></button>
+        <button type="button" onClick={() => bump(1)} className="flex size-9 items-center justify-center rounded-full bg-card shadow-sm active:scale-95" aria-label={`Tambah ${label}`}><Plus className="size-4" /></button>
+      </div>
+    </div>
+  );
+}
+
+function BpTab({ rows }: { rows: BpReading[] }) {
+  const [state, action] = useActionState(addBpAction, null);
+  const [s, setS] = useState<number | "">("");
+  const [d, setD] = useState<number | "">("");
+  const [p, setP] = useState<number | "">("");
+  const [arm, setArm] = useState("kiri");
+  const [pos, setPos] = useState("duduk");
+  const ref = useActionFeedback(state, () => { setS(""); setD(""); setP(""); });
+  const preview = s !== "" && d !== "" && s > d && s >= 60 && d >= 30 ? classifyBp(s, d) : null;
+
+  return (
+    <>
+      <FormCard title="Catat tekanan darah" desc="Ukur setelah duduk tenang 5 menit." icon={HeartPulse} tile="bg-heart-soft text-heart">
+        <form ref={ref} action={action} className="space-y-4">
+          <div className="grid grid-cols-3 gap-2">
+            <Stepper name="systolic" label="Sistolik" value={s} setValue={setS} min={60} max={260} unit="mmHg" />
+            <Stepper name="diastolic" label="Diastolik" value={d} setValue={setD} min={30} max={160} unit="mmHg" />
+            <Stepper name="pulse" label="Nadi" value={p} setValue={setP} min={30} max={220} unit="bpm" />
+          </div>
+          {(state?.errors?.systolic || state?.errors?.diastolic || state?.errors?.pulse) && (
+            <p className="text-xs font-medium text-destructive">{state.errors.systolic || state.errors.diastolic || state.errors.pulse}</p>
+          )}
+          {preview && (
+            <div className={cn("rounded-2xl p-3 text-sm", preview.soft)}>
+              <BpBadge category={preview} />
+              <p className="mt-2 text-xs leading-relaxed text-foreground/80">{preview.advice}</p>
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Lengan"><ChipGroup name="arm" value={arm} onChange={setArm} options={[{ value: "kiri", label: "Kiri" }, { value: "kanan", label: "Kanan" }]} /></Field>
+            <Field label="Posisi"><ChipGroup name="position" value={pos} onChange={setPos} options={[{ value: "duduk", label: "Duduk" }, { value: "berbaring", label: "Berbaring" }, { value: "berdiri", label: "Berdiri" }]} /></Field>
+          </div>
+          <WhenField />
+          <Field label="Catatan (opsional)" htmlFor="note"><Input id="note" name="note" placeholder="mis. setelah minum kopi, pusing ringan" maxLength={300} /></Field>
+          <SubmitButton size="lg" className="bg-heart hover:bg-heart/90">Simpan tensi</SubmitButton>
+        </form>
+      </FormCard>
+      <History kind="bp" empty="Belum ada catatan tensi."
+        rows={rows.map((r) => {
+          const c = classifyBp(r.systolic, r.diastolic);
+          return {
+            id: r.id, at: r.measured_at,
+            title: <><span className="tabular-nums">{r.systolic}/{r.diastolic}</span> <span className={cn("ml-1 text-xs font-bold", c.text)}>{c.short}</span></>,
+            sub: [r.pulse ? `nadi ${r.pulse}` : null, r.arm && `lengan ${r.arm}`, r.note].filter(Boolean).join(" · "),
+            icon: <HeartPulse className="size-[18px]" />, tile: c.soft + " " + c.text,
+          };
+        })} />
+    </>
+  );
+}
+
+/* ---------------- Makan ---------------- */
+const SALT_HINT: Record<string, string> = {
+  rendah: "Sayur/buah segar, rebus/kukus, tanpa tambahan garam.",
+  sedang: "Masakan rumah dengan garam secukupnya.",
+  tinggi: "Mi instan, ikan asin, kerupuk, sosis, fast food, kecap/saus banyak.",
+};
+
+function FoodTab({ rows }: { rows: FoodLog[] }) {
+  const [state, action] = useActionState(addFoodAction, null);
+  const [meal, setMeal] = useState(defaultMeal());
+  const [salt, setSalt] = useState("sedang");
+  const ref = useActionFeedback(state);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  return (
+    <>
+      <div className="space-y-4">
+        <FormCard title="Catat makanan" desc="Pantau asupan garam (natrium) harian Anda." icon={Utensils} tile="bg-amber-100 text-amber-600 dark:bg-amber-500/15">
+          <form ref={ref} action={action} className="space-y-4">
+            <Field label="Waktu makan">
+              <ChipGroup name="meal" value={meal} onChange={setMeal} options={["sarapan", "makan siang", "makan malam", "camilan"].map((m) => ({ value: m, label: m[0].toUpperCase() + m.slice(1) }))} />
+            </Field>
+            <Field label="Apa yang dimakan?" htmlFor="description" error={state?.errors?.description}>
+              <Textarea id="description" name="description" rows={3} placeholder="mis. nasi merah, sayur bening bayam, tempe bacem, pisang" maxLength={500} />
+            </Field>
+            <Field label="Perkiraan kadar garam" hint={SALT_HINT[salt]}>
+              <ChipGroup name="salt_level" value={salt} onChange={setSalt} options={[{ value: "rendah", label: "🟢 Rendah" }, { value: "sedang", label: "🟡 Sedang" }, { value: "tinggi", label: "🔴 Tinggi" }]} />
+            </Field>
+            <WhenField />
+            <SubmitButton size="lg">Simpan makanan</SubmitButton>
+          </form>
+        </FormCard>
+        <section className="card-soft p-5">
+          <div className="flex items-center gap-3">
+            <span className="icon-tile bg-ai-soft text-ai"><Sparkles className="size-5" /></span>
+            <div className="flex-1">
+              <div className="font-semibold">Analisis gizi AI</div>
+              <div className="text-xs text-muted-foreground">Umpan balik diet DASH dari catatan makan Anda</div>
+            </div>
+          </div>
+          {feedback && <div className="prose-chat mt-4 text-sm leading-relaxed"><ReactMarkdown>{feedback}</ReactMarkdown></div>}
+          {err && <p className="mt-3 rounded-2xl bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">{err}</p>}
+          <Button className="mt-4 w-full bg-ai hover:bg-ai/90" disabled={pending}
+            onClick={() => start(async () => { setErr(null); const r = await dietFeedbackAction(); if (r.ok) setFeedback(r.text); else setErr(r.error); })}>
+            <Sparkles className={pending ? "animate-pulse" : ""} /> {pending ? "Menganalisis…" : feedback ? "Analisis ulang" : "Analisis makanan saya"}
+          </Button>
+        </section>
+      </div>
+      <History kind="food" empty="Belum ada catatan makan."
+        rows={rows.map((r) => ({
+          id: r.id, at: r.logged_at, title: r.description,
+          sub: <>{r.meal} · garam <b className={r.salt_level === "tinggi" ? "text-red-500" : r.salt_level === "rendah" ? "text-emerald-600" : "text-amber-600"}>{r.salt_level}</b></>,
+          icon: <Utensils className="size-[18px]" />, tile: "bg-amber-100 text-amber-600 dark:bg-amber-500/15",
+        }))} />
+    </>
+  );
+}
+
+function defaultMeal() {
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", hour: "numeric", hour12: false }).format(new Date()));
+  if (h < 10) return "sarapan";
+  if (h < 15) return "makan siang";
+  if (h < 17) return "camilan";
+  return "makan malam";
+}
+
+/* ---------------- Aktivitas ---------------- */
+const KINDS = ["Jalan kaki", "Jalan cepat", "Bersepeda", "Senam", "Yoga", "Berenang", "Berkebun", "Lainnya"];
+
+function ActivityTab({ rows }: { rows: ActivityLog[] }) {
+  const [state, action] = useActionState(addActivityAction, null);
+  const [kind, setKind] = useState("Jalan kaki");
+  const [intensity, setIntensity] = useState("sedang");
+  const ref = useActionFeedback(state);
+  return (
+    <>
+      <FormCard title="Catat aktivitas fisik" desc="Target WHO: 150 menit intensitas sedang per minggu." icon={Footprints} tile="bg-accent text-primary">
+        <form ref={ref} action={action} className="space-y-4">
+          <Field label="Jenis aktivitas" error={state?.errors?.kind}>
+            <ChipGroup name="kind" value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: k }))} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Durasi (menit)" htmlFor="minutes" error={state?.errors?.minutes}><Input id="minutes" name="minutes" inputMode="numeric" placeholder="30" /></Field>
+            <Field label="Langkah (opsional)" htmlFor="steps" error={state?.errors?.steps}><Input id="steps" name="steps" inputMode="numeric" placeholder="3000" /></Field>
+          </div>
+          <Field label="Intensitas" hint={intensity === "ringan" ? "Masih bisa bernyanyi." : intensity === "sedang" ? "Masih bisa bicara, tapi tidak bernyanyi." : "Sulit bicara lebih dari beberapa kata."}>
+            <ChipGroup name="intensity" value={intensity} onChange={setIntensity} options={[{ value: "ringan", label: "Ringan" }, { value: "sedang", label: "Sedang" }, { value: "berat", label: "Berat" }]} />
+          </Field>
+          <WhenField />
+          <SubmitButton size="lg">Simpan aktivitas</SubmitButton>
+        </form>
+      </FormCard>
+      <History kind="activity" empty="Belum ada catatan aktivitas."
+        rows={rows.map((r) => ({
+          id: r.id, at: r.logged_at, title: `${r.kind}${r.minutes ? ` · ${r.minutes} menit` : ""}`,
+          sub: [r.steps ? `${r.steps.toLocaleString("id-ID")} langkah` : null, `intensitas ${r.intensity}`].filter(Boolean).join(" · "),
+          icon: <Footprints className="size-[18px]" />, tile: "bg-accent text-primary",
+        }))} />
+    </>
+  );
+}
+
+/* ---------------- Tidur ---------------- */
+function SleepTab({ rows }: { rows: SleepLog[] }) {
+  const [state, action] = useActionState(addSleepAction, null);
+  const [hours, setHours] = useState(7);
+  const [quality, setQuality] = useState("3");
+  const ref = useActionFeedback(state);
+  return (
+    <>
+      <FormCard title="Catat tidur semalam" desc="Tidur 7–9 jam membantu menurunkan tekanan darah." icon={Bed} tile="bg-ai-soft text-ai">
+        <form ref={ref} action={action} className="space-y-5">
+          <div className="rounded-2xl bg-secondary/60 p-4 text-center">
+            <div className="text-4xl font-extrabold tabular-nums">{hours.toFixed(1).replace(".", ",")} <span className="text-base font-semibold text-muted-foreground">jam</span></div>
+            <input type="range" name="hours" min={1} max={14} step={0.5} value={hours} onChange={(e) => setHours(Number(e.target.value))}
+              className="mt-3 w-full accent-[hsl(var(--ai))]" aria-label="Durasi tidur" />
+            <p className={cn("mt-1 text-xs font-medium", hours >= 7 && hours <= 9 ? "text-emerald-600" : "text-amber-600")}>
+              {hours < 6 ? "Kurang tidur, coba tidur lebih awal." : hours < 7 ? "Hampir cukup." : hours <= 9 ? "Durasi ideal 👍" : "Agak berlebih."}
+            </p>
+          </div>
+          <Field label="Kualitas tidur" error={state?.errors?.quality}>
+            <ChipGroup name="quality" value={quality} onChange={setQuality}
+              options={[["1", "😫 Buruk"], ["2", "😕 Kurang"], ["3", "😐 Cukup"], ["4", "🙂 Baik"], ["5", "😴 Nyenyak"]].map(([v, l]) => ({ value: v, label: l }))} />
+          </Field>
+          <WhenField />
+          <SubmitButton size="lg" className="bg-ai hover:bg-ai/90">Simpan tidur</SubmitButton>
+        </form>
+      </FormCard>
+      <History kind="sleep" empty="Belum ada catatan tidur."
+        rows={rows.map((r) => ({
+          id: r.id, at: r.logged_at, title: `${r.hours} jam`, sub: `kualitas ${"★".repeat(r.quality)}${"☆".repeat(5 - r.quality)}`,
+          icon: <Bed className="size-[18px]" />, tile: "bg-ai-soft text-ai",
+        }))} />
+    </>
+  );
+}
+
+/* ---------------- Stres ---------------- */
+const MOODS = [
+  { v: "1", e: "😌", l: "Tenang" },
+  { v: "2", e: "🙂", l: "Ringan" },
+  { v: "3", e: "😐", l: "Sedang" },
+  { v: "4", e: "😟", l: "Tinggi" },
+  { v: "5", e: "😫", l: "Sangat tinggi" },
+];
+
+function MoodTab({ rows }: { rows: MoodLog[] }) {
+  const [state, action] = useActionState(addMoodAction, null);
+  const [stress, setStress] = useState("2");
+  const ref = useActionFeedback(state);
+  return (
+    <>
+      <FormCard title="Bagaimana tingkat stres Anda?" desc="Stres memicu lonjakan tekanan darah sementara." icon={Smile} tile="bg-heart-soft text-heart">
+        <form ref={ref} action={action} className="space-y-5">
+          <input type="hidden" name="stress" value={stress} />
+          <div className="grid grid-cols-5 gap-2">
+            {MOODS.map((m) => (
+              <button key={m.v} type="button" onClick={() => setStress(m.v)}
+                className={cn("flex flex-col items-center gap-1 rounded-2xl border-2 p-2.5 transition active:scale-95",
+                  stress === m.v ? "border-primary bg-accent" : "border-transparent bg-secondary/60")}>
+                <span className="text-3xl">{m.e}</span>
+                <span className="text-[10px] font-semibold leading-tight text-muted-foreground">{m.l}</span>
+              </button>
+            ))}
+          </div>
+          {Number(stress) >= 4 && (
+            <p className="rounded-2xl bg-ai-soft p-3 text-xs leading-relaxed text-foreground/80">Coba latihan napas 4-7-8 di menu <a href="/info?tab=relaksasi" className="font-semibold text-ai underline">Relaksasi</a> selama 3 menit.</p>
+          )}
+          <Field label="Apa yang dirasakan? (opsional)" htmlFor="note"><Input id="note" name="note" placeholder="mis. banyak kerjaan, kurang tidur" maxLength={300} /></Field>
+          <WhenField />
+          <SubmitButton size="lg">Simpan</SubmitButton>
+        </form>
+      </FormCard>
+      <History kind="mood" empty="Belum ada catatan stres."
+        rows={rows.map((r) => ({
+          id: r.id, at: r.logged_at, title: `${MOODS[r.stress - 1]?.e} Stres ${MOODS[r.stress - 1]?.l.toLowerCase()} (${r.stress}/5)`, sub: r.note ?? undefined,
+          icon: <Smile className="size-[18px]" />, tile: "bg-heart-soft text-heart",
+        }))} />
+    </>
+  );
+}
+
+/* ---------------- Obat ---------------- */
+function MedTab({ rows, medNames, userMeds }: { rows: MedLog[]; medNames: { id: string; title: string }[]; userMeds: string }) {
+  const [state, action] = useActionState(addMedAction, null);
+  const [title, setTitle] = useState(medNames[0]?.title ?? "");
+  const [reminderId, setReminderId] = useState(medNames[0]?.id ?? "");
+  const ref = useActionFeedback(state);
+  const suggestions = [...medNames.map((m) => ({ id: m.id, title: m.title })), ...userMeds.split(/[,\n]/).map((s) => s.trim()).filter(Boolean).map((t) => ({ id: "", title: t }))]
+    .filter((m, i, a) => a.findIndex((x) => x.title.toLowerCase() === m.title.toLowerCase()) === i);
+  return (
+    <>
+      <FormCard title="Tandai obat sudah diminum" desc="Kepatuhan minum obat adalah kunci tensi terkendali." icon={Pill} tile="bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15">
+        <form ref={ref} action={action} className="space-y-4">
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((m) => (
+                <button key={m.title} type="button" data-active={title === m.title} className="chip" onClick={() => { setTitle(m.title); setReminderId(m.id); }}>
+                  <Pill className="size-4" /> {m.title}
+                </button>
+              ))}
+            </div>
+          )}
+          <input type="hidden" name="reminder_id" value={reminderId} />
+          <Field label="Nama obat & dosis" htmlFor="title" error={state?.errors?.title}>
+            <Input id="title" name="title" value={title} onChange={(e) => { setTitle(e.target.value); setReminderId(""); }} placeholder="mis. Amlodipin 5 mg" />
+          </Field>
+          <SubmitButton size="lg" className="bg-emerald-600 hover:bg-emerald-600/90">Sudah saya minum</SubmitButton>
+          <p className="text-xs text-muted-foreground">Atur jadwal obat di menu <a href="/pengingat" className="font-semibold text-primary">Pengingat</a> agar muncul di beranda.</p>
+        </form>
+      </FormCard>
+      <History kind="med" empty="Belum ada catatan minum obat."
+        rows={rows.map((r) => ({ id: r.id, at: r.taken_at, title: r.title, icon: <Pill className="size-[18px]" />, tile: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15" }))} />
+    </>
+  );
+}

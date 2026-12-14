@@ -1,150 +1,43 @@
-# 🩺 TensionTrack - Smart Hypertension Management
+# 🩺 TensionTrack 2.0 — Teman Kelola Hipertensi
 
-Aplikasi web modern dan pintar untuk manajemen hipertensi dengan AI-powered advice, tracking komprehensif, dan konsultasi Ners Counselor. Pantau tekanan darah, aktivitas, tidur, latihan, dan diet dengan analisis tren kesehatan real-time.
+Aplikasi web mobile-first untuk pasien hipertensi: catat tekanan darah & gaya hidup, lihat tren, dapatkan saran dari **Coach AI gratis (OpenRouter)**, dan kirim laporan ke Ners Counselor. Data tersimpan di **Neon Postgres**.
 
-## ✨ Fitur Utama
+Spesifikasi desain lengkap: [`docs/design-system.md`](docs/design-system.md) (gaya *Calm Health Bento*).
 
-### 📊 **Health Tracking Komprehensif**
+## ✨ Fitur
 
-* **Tekanan Darah** - Tracking harian dengan klasifikasi otomatis
-* **Aktivitas Fisik** - Support berbagai aktivitas termasuk kebiasaan tidak sehat
-* **Pola Tidur** - Monitoring durasi dan kualitas tidur
-* **Latihan Fisik** - Tracking latihan dengan kondisi fisik
-* **Diet & Nutrisi** - Log makanan dan resep sehat
-* **Profil Pasien** - Data lengkap untuk konsultasi
+| Menu | Isi |
+|---|---|
+| **Beranda** | Tensi terakhir + kategori & gauge, rata-rata 7 hari, skor kesehatan 0–100, langkah/menit aktif/tidur/stres hari ini, grafik 14 hari, rencana hari ini (obat & ukur), insight AI harian, peringatan krisis |
+| **Catat** | Tensi (stepper besar, preview kategori, lengan/posisi), makan (kadar garam + analisis gizi AI), aktivitas, tidur, stres (emoji), obat — lengkap dengan riwayat & hapus |
+| **Tren** | 7/30/90 hari: grafik tensi vs target, % dalam target, sebaran kategori, aktivitas, tidur, stres, makanan asin |
+| **Coach AI** | Chat streaming yang membaca ringkasan data Anda, riwayat tersimpan, saran pertanyaan |
+| **Pengingat** | Jadwal obat/ukur/aktivitas per hari, notifikasi browser saat aplikasi terbuka |
+| **Info Sehat** | Edukasi + tabel kategori + tanda bahaya, kuis, resep rendah garam, latihan aman, latihan napas terpandu, suara alam, skrip relaksasi AI yang bisa dibacakan |
+| **Laporan** | Laporan 30 hari siap cetak/PDF, salin, kirim via WhatsApp ke perawat |
+| **Profil** | Data diri, riwayat & obat, target tensi/langkah, nomor WA perawat, ganti sandi, mode gelap |
 
-### 🤖 **AI-Powered Features**
+## 🛠️ Teknologi
 
-* **Personalized Advice** - Saran personal berdasarkan data kesehatan
-* **Behavior Change Plan** - Plan perubahan perilaku 30 hari
-* **Activity Assessment** - Analisis dampak aktivitas terhadap kesehatan
-* **Sleep Optimization** - Rekomendasi perbaikan pola tidur
-* **Diet Feedback** - Saran nutrisi untuk hipertensi
+Next.js 15 (App Router, Server Actions) · React 19 · Tailwind CSS · Radix UI · Recharts · Neon serverless driver · jose (sesi JWT httpOnly) · bcryptjs · OpenRouter.
 
-### 📈 **Analytics & Reports**
-
-* **Health Score** - Skor kesehatan komprehensif (0-100%)
-* **Trend Analysis** - Grafik garis tren kesehatan real-time
-* **Nurse Report** - Laporan lengkap untuk Ners Counselor
-* **PDF Export** - Export laporan kesehatan
-* **WhatsApp Integration** - Sharing laporan via WhatsApp
-
-### 🏥 **Healthcare Integration**
-
-* **Ners Counselor Consultation** - Konsultasi via WhatsApp
-* **Medical Profile** - Data medis lengkap pasien
-* **Medication Reminders** - Pengingat obat yang fleksibel
-* **Emergency Contacts** - Kontak darurat
-
-### 🎯 **User Experience**
-
-* **Responsive Design** - Optimal di desktop dan mobile
-* **Real-time Updates** - Data sinkron real-time
-* **Interactive Charts** - Visualisasi data yang informatif
-* **Intuitive UI** - Interface yang mudah digunakan
-
-## 🛠️ Development
-
-### Prerequisites
-
-* Node.js 18+
-* npm atau yarn
-
-### Install & Run
+## 🚀 Menjalankan
 
 ```bash
-# Install dependencies
 npm install
-
-# Run development server
+cp .env.example .env.local   # isi DATABASE_URL, AUTH_SECRET, OPENROUTER_API_KEY
+npm run db:migrate           # membuat schema `tension_track` + tabel
 npm run dev
-
-# Build for production
-npm run build
-
-# Start production server
-npm start
 ```
 
-## 📁 Struktur Project
+Semua tabel berada di schema Postgres **`tension_track`** sehingga aman bila database Neon dipakai bersama aplikasi lain. Untuk development, `DATABASE_URL` boleh menunjuk Postgres lokal (`postgres://...@localhost`).
 
-```
-src/
-├── app/                 # Next.js App Router
-│   ├── (app)/          # Protected routes
-│   │   ├── activity/   # Activity tracking
-│   │   ├── advice/     # AI advice
-│   │   ├── consultation/ # Nurse consultation
-│   │   ├── diet/       # Diet management
-│   │   ├── education/  # Health education
-│   │   ├── exercises/  # Exercise tracking
-│   │   ├── profile/    # Patient profile
-│   │   ├── recipes/    # Healthy recipes
-│   │   ├── relaxation/ # Relaxation techniques
-│   │   ├── reminders/  # Medication reminders
-│   │   ├── sleep/      # Sleep tracking
-│   │   └── trends/     # Health analytics
-│   ├── (auth)/         # Auth pages
-│   └── api/            # API routes
-├── components/          # Reusable components
-├── lib/                # Utilities & config
-├── hooks/              # Custom hooks
-└── ai/                 # AI flows & prompts
-    └── flows/          # AI behavior flows
-```
+## ☁️ Deploy ke Vercel
 
-## 🎨 Tech Stack
+1. Hubungkan database Neon (Storage → Neon) atau isi `DATABASE_URL` manual.
+2. Tambahkan env `AUTH_SECRET` dan `OPENROUTER_API_KEY` (key gratis di https://openrouter.ai/keys).
+3. Jalankan `npm run db:migrate` sekali terhadap database produksi (atau eksekusi `db/schema.sql` di SQL Editor Neon).
 
-* **Framework**: Next.js 15 + TypeScript
-* **Styling**: Tailwind CSS + shadcn/ui
-* **Database**: Firebase Firestore
-* **Authentication**: Firebase Auth
-* **AI**: Google AI (Genkit) + Gemini Pro
-* **Charts**: Recharts (Line Charts, Pie Charts)
-* **Icons**: Lucide React
-* **Forms**: React Hook Form + Zod
-* **State Management**: React Hooks + Context
+## ⚠️ Disclaimer
 
-## 📱 Screenshots
-
-* Dashboard dengan health score dan trend analysis
-* AI-powered behavior change plan
-* Comprehensive health tracking
-* Nurse consultation interface
-* Real-time health analytics
-* Patient profile management
-
-## 🆕 Fitur Terbaru
-
-### v1.0.0 - Smart Hypertension Management
-
-* ✅ AI-powered personalized advice
-* ✅ Comprehensive health tracking
-* ✅ Real-time trend analysis
-* ✅ Nurse consultation integration
-* ✅ Behavior change planning
-* ✅ Patient profile management
-* ✅ PDF health reports
-* ✅ WhatsApp integration
-
-## 🤝 Contributing
-
-1. Fork repository
-2. Buat feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push ke branch (`git push origin feature/amazing-feature`)
-5. Buat Pull Request
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
-
-## 📞 Support
-
-* 📧 Email: support@tensiontrack.com
-* 🐛 Issues: GitHub Issues
-* 📖 Docs: Documentation
-
----
-
-**Made with ❤️ for better health management**
+TensionTrack adalah alat bantu pemantauan mandiri dan bukan pengganti diagnosis/pengobatan dari tenaga kesehatan. Klasifikasi tensi mengacu pedoman ACC/AHA 2017.
