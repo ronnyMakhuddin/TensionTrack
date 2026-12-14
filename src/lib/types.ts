@@ -11,6 +11,13 @@ export type User = {
   step_goal: number;
   active_minutes_goal: number;
   nurse_phone: string | null;
+  phone: string | null;
+  role: string;
+  nurse_id: string | null;
+  /** admin aplikasi */
+  is_admin: boolean;
+  /** admin atau ners (boleh membuka Panel Perawat) */
+  is_staff: boolean;
   created_at: string;
 };
 
@@ -34,3 +41,6 @@ export type Reminder = { id: string; title: string; type: string; time: string; 
 export type AiMessage = { id: string; role: "user" | "assistant"; content: string; created_at: string };
 
 export type ActionResult = { ok: boolean; message?: string; errors?: Record<string, string> };
+
+export type Role = "admin" | "ners" | "pasien";
+export const ROLE_LABEL: Record<string, string> = { admin: "Admin", ners: "Ners Counselor", pasien: "Pasien" };

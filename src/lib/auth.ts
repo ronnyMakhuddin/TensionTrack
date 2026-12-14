@@ -30,14 +30,40 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   const sql = getSql();
   const rows = (await sql`
     SELECT id, email, name, birth_year, gender, health_history, medications,
-           target_systolic, target_diastolic, step_goal, active_minutes_goal, nurse_phone, created_at
+           target_systolic, target_diastolic, step_goal, active_minutes_goal, nurse_phone, phone, role, nurse_id, created_at
     FROM tension_track.users WHERE id = ${session.sub}
   `) as User[];
-  return rows[0] ?? null;
+  const user = rows[0];
+  if (!user) return null;
+  if (user.role !== "admin" && adminEmails().includes(user.email.toLowerCase())) {
+    // Email di ADMIN_EMAILS otomatis disimpan sebagai admin
+    await sql`UPDATE tension_track.users SET role = 'admin' WHERE id = ${user.id}`;
+    user.role = "admin";
+  }
+  const is_admin = user.role === "admin";
+  return { ...user, is_admin, is_staff: is_admin || user.role === "ners" };
 });
 
 export async function requireUser(): Promise<User> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  return user;
+}
+
+/** Email yang otomatis menjadi admin (env ADMIN_EMAILS, dipisah koma). */
+export function adminEmails() {
+  return (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Admin atau Ners Counselor. */
+export async function requireStaff(): Promise<User> {
+  const user = await requireUser();
+  if (!user.is_staff) redirect("/");
+  return user;
+}
+
+export async function requireAdmin(): Promise<User> {
+  const user = await requireUser();
+  if (!user.is_admin) redirect("/");
   return user;
 }

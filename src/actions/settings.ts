@@ -19,6 +19,14 @@ const profileSchema = z.object({
   target_diastolic: z.coerce.number().int().min(60).max(110),
   step_goal: z.coerce.number().int().min(1000).max(30000),
   active_minutes_goal: z.coerce.number().int().min(10).max(180),
+  phone: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .default("")
+    .refine((v) => !v || /^\+?[0-9\s-]{8,20}$/.test(v), "Nomor WhatsApp tidak valid."),
+  nurse_id: z.string().uuid().optional().or(z.literal("")).transform((v) => v || null),
   nurse_phone: z
     .string()
     .trim()
@@ -37,12 +45,18 @@ export async function updateProfileAction(_: ActionResult | null, form: FormData
     return { ok: false, errors: errs, message: Object.values(errs)[0] };
   }
   const v = p.data;
+  if (v.nurse_id) {
+    const ok = await getSql()`SELECT 1 FROM tension_track.users WHERE id = ${v.nurse_id} AND role = 'ners'`;
+    if (!ok.length) return { ok: false, message: "Ners Counselor tidak ditemukan.", errors: { nurse_id: "Ners Counselor tidak ditemukan." } };
+  }
   await getSql()`UPDATE tension_track.users SET
       name = ${v.name}, birth_year = ${v.birth_year}, gender = ${v.gender},
       health_history = ${v.health_history}, medications = ${v.medications},
       target_systolic = ${v.target_systolic}, target_diastolic = ${v.target_diastolic},
       step_goal = ${v.step_goal}, active_minutes_goal = ${v.active_minutes_goal},
-      nurse_phone = ${v.nurse_phone.replace(/[\s-]/g, "")}
+      nurse_phone = ${v.nurse_phone.replace(/[\s-]/g, "")},
+      phone = ${v.phone.replace(/[\s-]/g, "")},
+      nurse_id = ${user.role === "pasien" ? v.nurse_id : user.nurse_id}
     WHERE id = ${user.id}`;
   revalidatePath("/", "layout");
   return { ok: true, message: "Profil tersimpan." };

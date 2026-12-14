@@ -10,7 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import type { User } from "@/lib/types";
 
-export function ProfileForms({ user }: { user: User }) {
+export function ProfileForms({ user, nurses }: { user: User; nurses: { id: string; name: string; phone: string | null }[] }) {
+  const [nurseId, setNurseId] = useState(user.nurse_id ?? "");
+  const chosen = nurses.find((n) => n.id === nurseId);
   const [state, action] = useActionState(updateProfileAction, null);
   const [gender, setGender] = useState(user.gender ?? "");
   useActionFeedback(state);
@@ -27,6 +29,9 @@ export function ProfileForms({ user }: { user: User }) {
             <Field label="Nama" htmlFor="name" error={e.name}><Input id="name" name="name" defaultValue={user.name} /></Field>
             <Field label="Tahun lahir" htmlFor="birth_year" error={e.birth_year}><Input id="birth_year" name="birth_year" inputMode="numeric" defaultValue={user.birth_year ?? ""} placeholder="1965" /></Field>
           </div>
+          <Field label="Nomor WhatsApp Anda" htmlFor="phone" hint="Agar perawat dapat menghubungi Anda bila perlu." error={e.phone}>
+            <Input id="phone" name="phone" inputMode="tel" defaultValue={user.phone ?? ""} placeholder="0812xxxxxxx" />
+          </Field>
           <Field label="Jenis kelamin" error={e.gender}>
             <ChipGroup name="gender" value={gender} onChange={setGender} options={[{ value: "Laki-laki", label: "Laki-laki" }, { value: "Perempuan", label: "Perempuan" }]} />
           </Field>
@@ -50,10 +55,26 @@ export function ProfileForms({ user }: { user: User }) {
         </section>
 
         <section id="perawat" className="card-soft space-y-4 p-5">
-          <div className="font-semibold">Ners Counselor / perawat</div>
-          <Field label="Nomor WhatsApp" htmlFor="nurse_phone" hint="Untuk mengirim laporan langsung dari menu Laporan." error={e.nurse_phone}>
-            <Input id="nurse_phone" name="nurse_phone" inputMode="tel" defaultValue={user.nurse_phone ?? ""} placeholder="0812xxxxxxx" />
-          </Field>
+          <div className="font-semibold">Ners Counselor pendamping</div>
+          {user.role === "pasien" && nurses.length > 0 && (
+            <Field label="Pilih Ners Counselor" htmlFor="nurse_id" hint="Ners yang dipilih dapat memantau catatan kesehatan Anda." error={e.nurse_id}>
+              <select id="nurse_id" name="nurse_id" value={nurseId} onChange={(ev) => setNurseId(ev.target.value)}
+                className="h-12 w-full rounded-2xl border border-input bg-secondary/60 px-4 text-sm outline-none focus:border-primary">
+                <option value="">— tidak memilih —</option>
+                {nurses.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+              </select>
+            </Field>
+          )}
+          {chosen ? (
+            <p className="rounded-2xl bg-accent p-3 text-sm text-accent-foreground">
+              Didampingi <b>{chosen.name}</b>{chosen.phone ? ` · WA ${chosen.phone}` : ""}. Laporan akan dikirim ke nomor ini.
+            </p>
+          ) : (
+            <Field label="Nomor WhatsApp perawat (manual)" htmlFor="nurse_phone" hint="Untuk mengirim laporan langsung dari menu Laporan." error={e.nurse_phone}>
+              <Input id="nurse_phone" name="nurse_phone" inputMode="tel" defaultValue={user.nurse_phone ?? ""} placeholder="0812xxxxxxx" />
+            </Field>
+          )}
+          {chosen && <input type="hidden" name="nurse_phone" value={user.nurse_phone ?? ""} />}
         </section>
 
         <SubmitButton size="lg" className="lg:w-auto lg:px-10">Simpan profil</SubmitButton>
