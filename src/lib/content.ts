@@ -100,7 +100,8 @@ export const EXERCISES = [
 ];
 
 export const SOUNDS = [
-  { title: "Hutan yang menenangkan", emoji: "🌲", src: "https://cdn.pixabay.com/audio/2022/10/18/audio_b2a7516e34.mp3" },
-  { title: "Aliran sungai", emoji: "🏞️", src: "https://cdn.pixabay.com/audio/2022/08/17/audio_34b0f31908.mp3" },
-  { title: "Ombak laut", emoji: "🌊", src: "https://cdn.pixabay.com/audio/2024/05/27/audio_1679720d20.mp3" },
-];
+  { kind: "hutan", title: "Hutan & kicau burung", emoji: "🌲" },
+  { kind: "sungai", title: "Aliran sungai", emoji: "🏞️" },
+  { kind: "ombak", title: "Ombak laut", emoji: "🌊" },
+  { kind: "hujan", title: "Hujan rintik", emoji: "🌧️" },
+] as const;

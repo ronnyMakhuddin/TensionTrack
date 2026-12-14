@@ -6,6 +6,7 @@ import { relaxationScriptAction } from "@/actions/ai";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SOUNDS } from "@/lib/content";
+import { playAmbient, type AmbientKind } from "@/lib/ambient";
 import { cn } from "@/lib/utils";
 
 const PATTERNS = {
@@ -89,34 +90,45 @@ function Breathing() {
 }
 
 function Sounds() {
-  const [playing, setPlaying] = useState<string | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  useEffect(() => () => audio.current?.pause(), []);
-  const toggle = (src: string) => {
-    if (playing === src) { audio.current?.pause(); setPlaying(null); return; }
-    audio.current?.pause();
-    audio.current = new Audio(src);
-    audio.current.loop = true;
-    audio.current.play().catch(() => setPlaying(null));
-    setPlaying(src);
+  const [playing, setPlaying] = useState<AmbientKind | null>(null);
+  const [volume, setVolume] = useState(0.6);
+  const handle = useRef<ReturnType<typeof playAmbient> | null>(null);
+  useEffect(() => () => handle.current?.stop(), []);
+  const toggle = (kind: AmbientKind) => {
+    handle.current?.stop();
+    handle.current = null;
+    if (playing === kind) { setPlaying(null); return; }
+    handle.current = playAmbient(kind, volume);
+    setPlaying(kind);
   };
   return (
     <section className="card-soft p-5">
       <div className="font-semibold">Suara alam</div>
       <div className="text-xs text-muted-foreground">Putar sambil berlatih napas atau menjelang tidur</div>
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         {SOUNDS.map((s) => (
-          <button key={s.src} type="button" onClick={() => toggle(s.src)}
-            className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[.99]",
-              playing === s.src ? "border-primary bg-accent" : "border-border/70 bg-secondary/40")}>
+          <button key={s.kind} type="button" onClick={() => toggle(s.kind)}
+            className={cn("flex items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[.99]",
+              playing === s.kind ? "border-primary bg-accent" : "border-border/70 bg-secondary/40")}>
             <span className="text-2xl">{s.emoji}</span>
-            <span className="flex-1 text-sm font-semibold">{s.title}</span>
-            <span className={cn("flex size-9 items-center justify-center rounded-full", playing === s.src ? "bg-primary text-primary-foreground" : "bg-card")}>
-              {playing === s.src ? <Pause className="size-4" /> : <Play className="size-4" />}
+            <span className="flex-1 text-sm font-semibold leading-tight">{s.title}</span>
+            <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", playing === s.kind ? "bg-primary text-primary-foreground" : "bg-card")}>
+              {playing === s.kind ? <Pause className="size-4" /> : <Play className="size-4" />}
             </span>
           </button>
         ))}
       </div>
+      {playing && (
+        <label className="mt-4 flex items-center gap-3 text-xs text-muted-foreground">
+          <Volume2 className="size-4" />
+          <input type="range" min={0.1} max={1} step={0.05} value={volume} className="flex-1 accent-[hsl(var(--primary))]"
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setVolume(v);
+              handle.current?.setVolume(v);
+            }} />
+        </label>
+      )}
     </section>
   );
 }
