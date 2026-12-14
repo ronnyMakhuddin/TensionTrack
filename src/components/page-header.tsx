@@ -1,19 +1,23 @@
 import { cn } from "@/lib/utils";
 
-interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+export function PageHeader({
+  title,
+  description,
+  actions,
+  className,
+}: {
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   actions?: React.ReactNode;
-}
-
-export function PageHeader({ title, description, actions, className, ...props }: PageHeaderProps) {
+  className?: string;
+}) {
   return (
-    <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)} {...props}>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
-        {description && <p className="mt-1 text-muted-foreground">{description}</p>}
+    <div className={cn("mb-5 flex flex-wrap items-end justify-between gap-3 animate-fade-up", className)}>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight md:text-[28px]">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground md:text-[15px]">{description}</p>}
       </div>
-      {actions && <div className="flex-shrink-0">{actions}</div>}
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }

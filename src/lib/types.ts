@@ -1,49 +1,36 @@
-export interface BloodPressureReading {
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  birth_year: number | null;
+  gender: string | null;
+  health_history: string | null;
+  medications: string | null;
+  target_systolic: number;
+  target_diastolic: number;
+  step_goal: number;
+  active_minutes_goal: number;
+  nurse_phone: string | null;
+  created_at: string;
+};
+
+export type BpReading = {
   id: string;
   systolic: number;
   diastolic: number;
-  pulse: number;
-  timestamp: string; // ISO string
-}
+  pulse: number | null;
+  arm: string | null;
+  position: string | null;
+  note: string | null;
+  measured_at: string;
+};
 
-export interface FoodLog {
-  id: string;
-  description: string;
-  timestamp: string;
-}
+export type FoodLog = { id: string; meal: string; description: string; salt_level: string; logged_at: string };
+export type ActivityLog = { id: string; kind: string; minutes: number; steps: number; intensity: string; logged_at: string };
+export type SleepLog = { id: string; hours: number; quality: number; logged_at: string };
+export type MoodLog = { id: string; stress: number; note: string | null; logged_at: string };
+export type MedLog = { id: string; reminder_id: string | null; title: string; taken_at: string };
+export type Reminder = { id: string; title: string; type: string; time: string; days: number[]; enabled: boolean; created_at?: string };
+export type AiMessage = { id: string; role: "user" | "assistant"; content: string; created_at: string };
 
-export interface ActivityLog {
-  id: string;
-  steps: number;
-  duration: number; // in minutes
-  timestamp: string; // ISO string
-}
-
-export interface SleepLog {
-  id: string;
-  duration: number; // in hours
-  timestamp: string; // ISO string
-}
-
-export interface PersonalizedGoals {
-  stepGoal: number;
-  durationGoal: number;
-}
-
-export interface Reminder {
-  id: string;
-  title: string;
-  type: 'medication' | 'measurement' | 'activity';
-  time: string; // HH:mm
-  days: number[]; // 0-6 for Sun-Sat
-  enabled: boolean;
-}
-
-export interface UserProfile {
-  uid: string;
-  email: string;
-  healthHistory: string;
-  createdAt: Date;
-  stepGoal?: number;
-  durationGoal?: number;
-}
+export type ActionResult = { ok: boolean; message?: string; errors?: Record<string, string> };
