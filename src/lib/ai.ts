@@ -2,17 +2,24 @@ const OPENROUTER_URL = `${process.env.OPENROUTER_BASE_URL || "https://openrouter
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
+const DEFAULT_MODEL = "google/gemma-4-26b-a4b-it:free";
+const DEFAULT_FALLBACKS = ["google/gemma-4-31b-it:free", "openrouter/free"];
+/** Batas tunggu jawaban pertama dari model (ms). */
+const FIRST_TOKEN_TIMEOUT = 40_000;
+
 export function aiConfigured() {
   return Boolean(process.env.OPENROUTER_API_KEY);
 }
 
 function buildBody(messages: ChatMessage[], stream: boolean, maxTokens: number) {
-  // Default: router model gratis OpenRouter. Bisa diganti via env, mis. "meta-llama/llama-3.3-70b-instruct:free".
-  const model = process.env.OPENROUTER_MODEL || "openrouter/free";
-  const fallbacks = (process.env.OPENROUTER_FALLBACK_MODELS || "")
+  // Default: Gemma 4 (gratis, cepat, non-reasoning) dengan cadangan model gratis lain.
+  // Bisa diganti via env OPENROUTER_MODEL / OPENROUTER_FALLBACK_MODELS.
+  const model = process.env.OPENROUTER_MODEL || DEFAULT_MODEL;
+  const fallbacks = (process.env.OPENROUTER_FALLBACK_MODELS || DEFAULT_FALLBACKS.join(","))
     .split(",")
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter((m) => m && m !== model)
+    .slice(0, 2); // OpenRouter menerima maksimal 3 model dalam "models"
   return JSON.stringify({
     model,
     ...(fallbacks.length ? { models: [model, ...fallbacks] } : {}),
@@ -43,7 +50,10 @@ Aturan:
 /** Panggilan non-streaming. Mengembalikan teks jawaban. */
 export async function completeChat(messages: ChatMessage[], maxTokens = 1200): Promise<string> {
   if (!aiConfigured()) throw new Error("OPENROUTER_API_KEY belum di-set.");
-  const res = await fetch(OPENROUTER_URL, { method: "POST", headers: headers(), body: buildBody(messages, false, maxTokens) });
+  const res = await fetch(OPENROUTER_URL, {
+    method: "POST", headers: headers(), body: buildBody(messages, false, maxTokens),
+    signal: AbortSignal.timeout(50_000),
+  });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`OpenRouter ${res.status}: ${text.slice(0, 200)}`);
@@ -57,7 +67,19 @@ export async function completeChat(messages: ChatMessage[], maxTokens = 1200): P
 /** Panggilan streaming: mengembalikan ReadableStream teks polos (delta konten). */
 export async function streamChat(messages: ChatMessage[], onDone: (full: string) => Promise<void> | void, maxTokens = 1500) {
   if (!aiConfigured()) throw new Error("OPENROUTER_API_KEY belum di-set.");
-  const res = await fetch(OPENROUTER_URL, { method: "POST", headers: headers(), body: buildBody(messages, true, maxTokens) });
+  // Batas waktu hanya untuk menunggu header respons; dibersihkan setelahnya
+  // agar stream jawaban tidak ikut terputus.
+  const ctrl = new AbortController();
+  const headerTimer = setTimeout(() => ctrl.abort(), 20_000);
+  let res: Response;
+  try {
+    res = await fetch(OPENROUTER_URL, {
+      method: "POST", headers: headers(), body: buildBody(messages, true, maxTokens),
+      signal: ctrl.signal,
+    });
+  } finally {
+    clearTimeout(headerTimer);
+  }
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
     throw new Error(`OpenRouter ${res.status}: ${text.slice(0, 200)}`);
@@ -67,14 +89,36 @@ export async function streamChat(messages: ChatMessage[], onDone: (full: string)
   const encoder = new TextEncoder();
   let buffer = "";
   let full = "";
+  const started = Date.now();
+  const EMPTY = "_Maaf, model AI gratis sedang lambat atau tidak memberi jawaban. Silakan coba kirim ulang sebentar lagi._";
+
+  const finish = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    if (!full.trim()) controller.enqueue(encoder.encode(EMPTY));
+    await onDone(full);
+    controller.close();
+  };
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       while (true) {
-        const { done, value } = await reader.read();
+        let result: ReadableStreamReadResult<Uint8Array>;
+        if (!full) {
+          // belum ada token: batasi waktu tunggu
+          const remaining = FIRST_TOKEN_TIMEOUT - (Date.now() - started);
+          const timeout = new Promise<"timeout">((r) => setTimeout(() => r("timeout"), Math.max(0, remaining)));
+          const r = await Promise.race([reader.read(), timeout]);
+          if (r === "timeout") {
+            reader.cancel().catch(() => {});
+            await finish(controller);
+            return;
+          }
+          result = r;
+        } else {
+          result = await reader.read();
+        }
+        const { done, value } = result;
         if (done) {
-          await onDone(full);
-          controller.close();
+          await finish(controller);
           return;
         }
         buffer += decoder.decode(value, { stream: true });

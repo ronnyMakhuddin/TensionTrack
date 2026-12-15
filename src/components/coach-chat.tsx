@@ -52,6 +52,7 @@ export function CoachChat({ initial, firstName, configured }: { initial: AiMessa
         const chunk = dec.decode(value, { stream: true });
         update((prev) => prev + chunk);
       }
+      update((prev) => prev || "_Tidak ada jawaban dari AI. Coba kirim ulang._");
     } catch {
       update((prev) => prev + "\n\n_Koneksi terputus. Coba lagi._");
     } finally {
