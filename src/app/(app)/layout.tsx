@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { getReminders } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
+/** Server action AI (insight, analisis makan, relaksasi) butuh waktu lebih lama di model gratis. */
+export const maxDuration = 60;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();

@@ -47,21 +47,18 @@ Aturan:
 - Jangan mendiagnosis, jangan mengubah/menghentikan dosis obat; arahkan ke dokter/perawat untuk keputusan medis.
 - Jika ada tanda bahaya (tensi > 180/120, nyeri dada, sesak, lemah separuh badan, bicara pelo, pandangan kabur mendadak), minta pengguna segera ke IGD atau hubungi 119.`;
 
-/** Panggilan non-streaming. Mengembalikan teks jawaban. */
+/**
+ * Panggilan "non-streaming" untuk insight, analisis makan, dll.
+ * Memakai jalur streaming yang sama dengan Coach (lebih andal pada model gratis:
+ * ada batas waktu token pertama) lalu mengumpulkan seluruh teksnya.
+ */
 export async function completeChat(messages: ChatMessage[], maxTokens = 1200): Promise<string> {
-  if (!aiConfigured()) throw new Error("OPENROUTER_API_KEY belum di-set.");
-  const res = await fetch(OPENROUTER_URL, {
-    method: "POST", headers: headers(), body: buildBody(messages, false, maxTokens),
-    signal: AbortSignal.timeout(50_000),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`OpenRouter ${res.status}: ${text.slice(0, 200)}`);
-  }
-  const json = await res.json();
-  const content: string | undefined = json?.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Model tidak mengembalikan jawaban. Coba lagi.");
-  return content.trim();
+  let full = "";
+  const stream = await streamChat(messages, (t) => { full = t; }, maxTokens);
+  const reader = stream.getReader();
+  while (!(await reader.read()).done) { /* kumpulkan sampai selesai */ }
+  if (!full.trim()) throw new Error("Model tidak mengembalikan jawaban.");
+  return full.trim();
 }
 
 /** Panggilan streaming: mengembalikan ReadableStream teks polos (delta konten). */

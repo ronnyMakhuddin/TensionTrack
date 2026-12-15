@@ -17,6 +17,7 @@ async function run(fn: () => Promise<string>): Promise<AiResult> {
     const msg = e instanceof Error ? e.message : "Terjadi kesalahan.";
     if (msg.includes("OPENROUTER_API_KEY")) return { ok: false, error: "Fitur AI belum aktif: OPENROUTER_API_KEY belum diatur di server." };
     if (msg.includes("429")) return { ok: false, error: "Model AI gratis sedang ramai. Coba lagi sebentar lagi." };
+    if (msg.includes("tidak mengembalikan")) return { ok: false, error: "Model AI gratis sedang lambat dan belum memberi jawaban. Coba tekan lagi sebentar lagi." };
     return { ok: false, error: "AI sedang tidak dapat dihubungi. Coba lagi nanti." };
   }
 }
