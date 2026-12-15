@@ -123,8 +123,11 @@ export function CoachChat({ initial, firstName, configured }: { initial: AiMessa
         </div>
       )}
 
+      {/* Dock input: latar solid sampai bawah layar agar pesan tidak terlihat di balik input & menu */}
+      <div className="sticky bottom-0 z-30 -mx-4 -mb-32 mt-3 bg-background px-4 pb-32 pt-3 md:-mx-6 md:px-6 lg:-mx-8 lg:-mb-12 lg:px-8 lg:pb-6">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-t from-background to-transparent" />
       <form onSubmit={(e) => { e.preventDefault(); send(input); }}
-        className="sticky bottom-24 mt-3 flex items-end gap-2 rounded-3xl border border-border/70 bg-card p-2 shadow-lg shadow-slate-900/5 lg:bottom-4">
+        className="flex items-end gap-2 rounded-3xl border border-border/70 bg-card p-2 shadow-lg shadow-slate-900/5">
         <textarea ref={taRef} value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={2000}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
           placeholder="Tanya Coach Tensi…" className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-muted-foreground" />
@@ -134,6 +137,7 @@ export function CoachChat({ initial, firstName, configured }: { initial: AiMessa
         </button>
       </form>
       <p className="mt-2 text-center text-[11px] text-muted-foreground">Coach AI bisa keliru dan bukan pengganti dokter. Darurat? Hubungi 119.</p>
+      </div>
     </div>
   );
 }
