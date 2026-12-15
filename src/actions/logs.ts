@@ -69,7 +69,7 @@ export async function addFoodAction(_: ActionResult | null, form: FormData): Pro
 
 const activitySchema = z
   .object({
-    kind: z.string().trim().min(2, "Pilih jenis aktivitas.").max(60),
+    kind: z.string().trim().min(2, "Sebutkan nama aktivitasnya.").max(60).refine((v) => v.toLowerCase() !== "lainnya", "Sebutkan nama aktivitasnya."),
     minutes: z.union([z.literal(""), num(0, 600, "Durasi")]).transform((v) => (v === "" ? 0 : v)),
     steps: z.union([z.literal(""), num(0, 100000, "Langkah")]).transform((v) => (v === "" ? 0 : v)),
     intensity: z.enum(["ringan", "sedang", "berat"]),

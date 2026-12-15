@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { LogOut } from "lucide-react";
 import { changePasswordAction, updateProfileAction } from "@/actions/settings";
 import { logoutAction } from "@/actions/auth";
-import { ChipGroup, Field, SubmitButton, useActionFeedback } from "@/components/form-bits";
+import { ChipGroup, Field, SubmitButton, useNoResetSubmit, useActionFeedback } from "@/components/form-bits";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -13,16 +13,18 @@ import type { User } from "@/lib/types";
 export function ProfileForms({ user, nurses }: { user: User; nurses: { id: string; name: string; phone: string | null }[] }) {
   const [nurseId, setNurseId] = useState(user.nurse_id ?? "");
   const chosen = nurses.find((n) => n.id === nurseId);
-  const [state, action] = useActionState(updateProfileAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(updateProfileAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [gender, setGender] = useState(user.gender ?? "");
   useActionFeedback(state);
-  const [pwState, pwAction] = useActionState(changePasswordAction, null);
+  const [pwState, pwActionDispatch, pwActionPending] = useActionState(changePasswordAction, null);
+  const pwAction = useNoResetSubmit(pwActionDispatch);
   const pwRef = useActionFeedback(pwState);
   const e = state?.errors ?? {};
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <form action={action} className="space-y-4">
+      <form onSubmit={action} className="space-y-4">
         <section className="card-soft space-y-4 p-5">
           <div className="font-semibold">Data diri</div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -77,17 +79,17 @@ export function ProfileForms({ user, nurses }: { user: User; nurses: { id: strin
           {chosen && <input type="hidden" name="nurse_phone" value={user.nurse_phone ?? ""} />}
         </section>
 
-        <SubmitButton size="lg" className="lg:w-auto lg:px-10">Simpan profil</SubmitButton>
+        <SubmitButton pending={actionPending} size="lg" className="lg:w-auto lg:px-10">Simpan profil</SubmitButton>
       </form>
 
       <div className="space-y-4">
         <section className="card-soft p-5">
           <div className="font-semibold">Akun</div>
           <div className="mt-1 text-sm text-muted-foreground">{user.email}</div>
-          <form ref={pwRef} action={pwAction} className="mt-4 space-y-3">
+          <form ref={pwRef} onSubmit={pwAction} className="mt-4 space-y-3">
             <Field label="Kata sandi lama" htmlFor="current"><Input id="current" name="current" type="password" autoComplete="current-password" /></Field>
             <Field label="Kata sandi baru" htmlFor="next"><Input id="next" name="next" type="password" autoComplete="new-password" minLength={6} /></Field>
-            <SubmitButton variant="secondary">Ganti kata sandi</SubmitButton>
+            <SubmitButton pending={pwActionPending} variant="secondary">Ganti kata sandi</SubmitButton>
           </form>
         </section>
         <form action={logoutAction}>

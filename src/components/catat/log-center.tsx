@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import { Bed, Footprints, HeartPulse, Minus, Pill, Plus, Smile, Sparkles, Utensils } from "lucide-react";
 import { addActivityAction, addBpAction, addFoodAction, addMedAction, addMoodAction, addSleepAction } from "@/actions/logs";
 import { dietFeedbackAction } from "@/actions/ai";
-import { ChipGroup, Field, SubmitButton, nowLocalWIB, useActionFeedback } from "@/components/form-bits";
+import { ChipGroup, Field, SubmitButton, useNoResetSubmit, nowLocalWIB, useActionFeedback } from "@/components/form-bits";
 import { History } from "@/components/catat/history";
 import { BpBadge } from "@/components/bp-gauge";
 import { Input } from "@/components/ui/input";
@@ -103,7 +103,8 @@ function Stepper({ name, label, value, setValue, min, max, unit }: { name: strin
 }
 
 function BpTab({ rows }: { rows: BpReading[] }) {
-  const [state, action] = useActionState(addBpAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addBpAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [s, setS] = useState<number | "">("");
   const [d, setD] = useState<number | "">("");
   const [p, setP] = useState<number | "">("");
@@ -115,7 +116,7 @@ function BpTab({ rows }: { rows: BpReading[] }) {
   return (
     <>
       <FormCard title="Catat tekanan darah" desc="Ukur setelah duduk tenang 5 menit." icon={HeartPulse} tile="bg-heart-soft text-heart">
-        <form ref={ref} action={action} className="space-y-4">
+        <form ref={ref} onSubmit={action} className="space-y-4">
           <div className="grid grid-cols-3 gap-2">
             <Stepper name="systolic" label="Sistolik" value={s} setValue={setS} min={60} max={260} unit="mmHg" />
             <Stepper name="diastolic" label="Diastolik" value={d} setValue={setD} min={30} max={160} unit="mmHg" />
@@ -136,7 +137,7 @@ function BpTab({ rows }: { rows: BpReading[] }) {
           </div>
           <WhenField />
           <Field label="Catatan (opsional)" htmlFor="note"><Input id="note" name="note" placeholder="mis. setelah minum kopi, pusing ringan" maxLength={300} /></Field>
-          <SubmitButton size="lg" className="bg-heart hover:bg-heart/90">Simpan tensi</SubmitButton>
+          <SubmitButton pending={actionPending} size="lg" className="bg-heart hover:bg-heart/90">Simpan tensi</SubmitButton>
         </form>
       </FormCard>
       <History kind="bp" empty="Belum ada catatan tensi."
@@ -161,7 +162,8 @@ const SALT_HINT: Record<string, string> = {
 };
 
 function FoodTab({ rows }: { rows: FoodLog[] }) {
-  const [state, action] = useActionState(addFoodAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addFoodAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [meal, setMeal] = useState(defaultMeal());
   const [salt, setSalt] = useState("sedang");
   const ref = useActionFeedback(state);
@@ -173,7 +175,7 @@ function FoodTab({ rows }: { rows: FoodLog[] }) {
     <>
       <div className="space-y-4">
         <FormCard title="Catat makanan" desc="Pantau asupan garam (natrium) harian Anda." icon={Utensils} tile="bg-amber-100 text-amber-600 dark:bg-amber-500/15">
-          <form ref={ref} action={action} className="space-y-4">
+          <form ref={ref} onSubmit={action} className="space-y-4">
             <Field label="Waktu makan">
               <ChipGroup name="meal" value={meal} onChange={setMeal} options={["sarapan", "makan siang", "makan malam", "camilan"].map((m) => ({ value: m, label: m[0].toUpperCase() + m.slice(1) }))} />
             </Field>
@@ -184,7 +186,7 @@ function FoodTab({ rows }: { rows: FoodLog[] }) {
               <ChipGroup name="salt_level" value={salt} onChange={setSalt} options={[{ value: "rendah", label: "🟢 Rendah" }, { value: "sedang", label: "🟡 Sedang" }, { value: "tinggi", label: "🔴 Tinggi" }]} />
             </Field>
             <WhenField />
-            <SubmitButton size="lg">Simpan makanan</SubmitButton>
+            <SubmitButton pending={actionPending} size="lg">Simpan makanan</SubmitButton>
           </form>
         </FormCard>
         <section className="card-soft p-5">
@@ -222,20 +224,29 @@ function defaultMeal() {
 }
 
 /* ---------------- Aktivitas ---------------- */
-const KINDS = ["Jalan kaki", "Jalan cepat", "Bersepeda", "Senam", "Yoga", "Berenang", "Berkebun", "Lainnya"];
+const KINDS = ["Jalan kaki", "Jalan cepat", "Lari pelan", "Bersepeda", "Senam", "Yoga", "Berenang", "Naik tangga", "Berkebun", "Pekerjaan rumah", "Lainnya"];
 
 function ActivityTab({ rows }: { rows: ActivityLog[] }) {
-  const [state, action] = useActionState(addActivityAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addActivityAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [kind, setKind] = useState("Jalan kaki");
+  const [other, setOther] = useState("");
   const [intensity, setIntensity] = useState("sedang");
-  const ref = useActionFeedback(state);
+  const ref = useActionFeedback(state, () => setOther(""));
+  const isOther = kind === "Lainnya";
   return (
     <>
       <FormCard title="Catat aktivitas fisik" desc="Target WHO: 150 menit intensitas sedang per minggu." icon={Footprints} tile="bg-accent text-primary">
-        <form ref={ref} action={action} className="space-y-4">
+        <form ref={ref} onSubmit={action} className="space-y-4">
           <Field label="Jenis aktivitas" error={state?.errors?.kind}>
-            <ChipGroup name="kind" value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: k }))} />
+            <ChipGroup name="kind_choice" value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: k }))} />
+            <input type="hidden" name="kind" value={isOther ? other.trim() : kind} />
           </Field>
+          {isOther && (
+            <Field label="Sebutkan aktivitasnya" htmlFor="other_kind" hint="mis. badminton, tenis meja, menari, mencangkul, jogging di treadmill">
+              <Input id="other_kind" value={other} onChange={(e) => setOther(e.target.value)} placeholder="Nama aktivitas" maxLength={60} autoFocus />
+            </Field>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Durasi (menit)" htmlFor="minutes" error={state?.errors?.minutes}><Input id="minutes" name="minutes" inputMode="numeric" placeholder="30" /></Field>
             <Field label="Langkah (opsional)" htmlFor="steps" error={state?.errors?.steps}><Input id="steps" name="steps" inputMode="numeric" placeholder="3000" /></Field>
@@ -244,7 +255,7 @@ function ActivityTab({ rows }: { rows: ActivityLog[] }) {
             <ChipGroup name="intensity" value={intensity} onChange={setIntensity} options={[{ value: "ringan", label: "Ringan" }, { value: "sedang", label: "Sedang" }, { value: "berat", label: "Berat" }]} />
           </Field>
           <WhenField />
-          <SubmitButton size="lg">Simpan aktivitas</SubmitButton>
+          <SubmitButton pending={actionPending} size="lg">Simpan aktivitas</SubmitButton>
         </form>
       </FormCard>
       <History kind="activity" empty="Belum ada catatan aktivitas."
@@ -259,14 +270,15 @@ function ActivityTab({ rows }: { rows: ActivityLog[] }) {
 
 /* ---------------- Tidur ---------------- */
 function SleepTab({ rows }: { rows: SleepLog[] }) {
-  const [state, action] = useActionState(addSleepAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addSleepAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [hours, setHours] = useState(7);
   const [quality, setQuality] = useState("3");
   const ref = useActionFeedback(state);
   return (
     <>
       <FormCard title="Catat tidur semalam" desc="Tidur 7–9 jam membantu menurunkan tekanan darah." icon={Bed} tile="bg-ai-soft text-ai">
-        <form ref={ref} action={action} className="space-y-5">
+        <form ref={ref} onSubmit={action} className="space-y-5">
           <div className="rounded-2xl bg-secondary/60 p-4 text-center">
             <div className="text-4xl font-extrabold tabular-nums">{hours.toFixed(1).replace(".", ",")} <span className="text-base font-semibold text-muted-foreground">jam</span></div>
             <input type="range" name="hours" min={1} max={14} step={0.5} value={hours} onChange={(e) => setHours(Number(e.target.value))}
@@ -280,7 +292,7 @@ function SleepTab({ rows }: { rows: SleepLog[] }) {
               options={[["1", "😫 Buruk"], ["2", "😕 Kurang"], ["3", "😐 Cukup"], ["4", "🙂 Baik"], ["5", "😴 Nyenyak"]].map(([v, l]) => ({ value: v, label: l }))} />
           </Field>
           <WhenField />
-          <SubmitButton size="lg" className="bg-ai hover:bg-ai/90">Simpan tidur</SubmitButton>
+          <SubmitButton pending={actionPending} size="lg" className="bg-ai hover:bg-ai/90">Simpan tidur</SubmitButton>
         </form>
       </FormCard>
       <History kind="sleep" empty="Belum ada catatan tidur."
@@ -302,13 +314,14 @@ const MOODS = [
 ];
 
 function MoodTab({ rows }: { rows: MoodLog[] }) {
-  const [state, action] = useActionState(addMoodAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addMoodAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [stress, setStress] = useState("2");
   const ref = useActionFeedback(state);
   return (
     <>
       <FormCard title="Bagaimana tingkat stres Anda?" desc="Stres memicu lonjakan tekanan darah sementara." icon={Smile} tile="bg-heart-soft text-heart">
-        <form ref={ref} action={action} className="space-y-5">
+        <form ref={ref} onSubmit={action} className="space-y-5">
           <input type="hidden" name="stress" value={stress} />
           <div className="grid grid-cols-5 gap-2">
             {MOODS.map((m) => (
@@ -325,7 +338,7 @@ function MoodTab({ rows }: { rows: MoodLog[] }) {
           )}
           <Field label="Apa yang dirasakan? (opsional)" htmlFor="note"><Input id="note" name="note" placeholder="mis. banyak kerjaan, kurang tidur" maxLength={300} /></Field>
           <WhenField />
-          <SubmitButton size="lg">Simpan</SubmitButton>
+          <SubmitButton pending={actionPending} size="lg">Simpan</SubmitButton>
         </form>
       </FormCard>
       <History kind="mood" empty="Belum ada catatan stres."
@@ -339,7 +352,8 @@ function MoodTab({ rows }: { rows: MoodLog[] }) {
 
 /* ---------------- Obat ---------------- */
 function MedTab({ rows, medNames, userMeds }: { rows: MedLog[]; medNames: { id: string; title: string }[]; userMeds: string }) {
-  const [state, action] = useActionState(addMedAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addMedAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [title, setTitle] = useState(medNames[0]?.title ?? "");
   const [reminderId, setReminderId] = useState(medNames[0]?.id ?? "");
   const ref = useActionFeedback(state);
@@ -348,7 +362,7 @@ function MedTab({ rows, medNames, userMeds }: { rows: MedLog[]; medNames: { id: 
   return (
     <>
       <FormCard title="Tandai obat sudah diminum" desc="Kepatuhan minum obat adalah kunci tensi terkendali." icon={Pill} tile="bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15">
-        <form ref={ref} action={action} className="space-y-4">
+        <form ref={ref} onSubmit={action} className="space-y-4">
           {suggestions.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {suggestions.map((m) => (
@@ -362,7 +376,7 @@ function MedTab({ rows, medNames, userMeds }: { rows: MedLog[]; medNames: { id: 
           <Field label="Nama obat & dosis" htmlFor="title" error={state?.errors?.title}>
             <Input id="title" name="title" value={title} onChange={(e) => { setTitle(e.target.value); setReminderId(""); }} placeholder="mis. Amlodipin 5 mg" />
           </Field>
-          <SubmitButton size="lg" className="bg-emerald-600 hover:bg-emerald-600/90">Sudah saya minum</SubmitButton>
+          <SubmitButton pending={actionPending} size="lg" className="bg-emerald-600 hover:bg-emerald-600/90">Sudah saya minum</SubmitButton>
           <p className="text-xs text-muted-foreground">Atur jadwal obat di menu <a href="/pengingat" className="font-semibold text-primary">Pengingat</a> agar muncul di beranda.</p>
         </form>
       </FormCard>
