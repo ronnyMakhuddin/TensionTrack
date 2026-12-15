@@ -26,8 +26,10 @@ function buildBody(messages: ChatMessage[], stream: boolean, maxTokens: number) 
     messages,
     stream,
     temperature: 0.6,
-    max_tokens: maxTokens,
-    reasoning: { exclude: true },
+    // Model gratis (mis. Gemma 4) bisa "berpikir" dulu dan menghabiskan max_tokens
+    // sebelum menulis jawaban -> jawaban kosong. Matikan reasoning dan beri ruang token.
+    max_tokens: Math.max(maxTokens, 2000),
+    reasoning: { enabled: false, exclude: true },
   });
 }
 
