@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { startTransition, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -8,8 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/types";
 
-export function SubmitButton({ children, className, ...props }: ButtonProps) {
-  const { pending } = useFormStatus();
+export function SubmitButton({ children, className, pending: pendingProp, ...props }: ButtonProps & { pending?: boolean }) {
+  const status = useFormStatus();
+  const pending = pendingProp ?? status.pending;
   return (
     <Button type="submit" disabled={pending} className={cn("w-full", className)} {...props}>
       {pending && <Loader2 className="animate-spin" />}
@@ -87,4 +88,16 @@ export function useActionFeedback(state: ActionResult | null, onSuccess?: () => 
 export function nowLocalWIB() {
   const d = new Date(Date.now() + 7 * 3600000);
   return d.toISOString().slice(0, 16);
+}
+
+/**
+ * Kirim form ke server action tanpa reset otomatis dari React,
+ * agar isian tidak hilang ketika validasi gagal (reset dilakukan manual saat sukses).
+ */
+export function useNoResetSubmit(dispatch: (fd: FormData) => void) {
+  return (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => dispatch(fd));
+  };
 }

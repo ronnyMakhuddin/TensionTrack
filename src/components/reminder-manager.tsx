@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
 import { Activity, Bell, BellRing, HeartPulse, Pill, Plus, Trash2 } from "lucide-react";
 import { addReminderAction, deleteReminderAction, toggleReminderAction } from "@/actions/settings";
-import { ChipGroup, Field, SubmitButton, useActionFeedback } from "@/components/form-bits";
+import { ChipGroup, Field, SubmitButton, useNoResetSubmit, useActionFeedback } from "@/components/form-bits";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -88,12 +88,13 @@ export function ReminderManager({ reminders }: { reminders: Reminder[] }) {
 }
 
 function ReminderForm({ onDone }: { onDone: () => void }) {
-  const [state, action] = useActionState(addReminderAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(addReminderAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   const [type, setType] = useState("obat");
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const ref = useActionFeedback(state, onDone);
   return (
-    <form ref={ref} action={action} className="space-y-4">
+    <form ref={ref} onSubmit={action} className="space-y-4">
       <Field label="Jenis"><ChipGroup name="type" value={type} onChange={setType} options={TYPES.map((t) => ({ value: t.value, label: t.label }))} /></Field>
       <Field label="Judul" htmlFor="title" error={state?.errors?.title}>
         <Input id="title" name="title" placeholder={type === "obat" ? "mis. Amlodipin 5 mg" : type === "ukur" ? "Ukur tensi pagi" : "Jalan pagi 30 menit"} />
@@ -111,7 +112,7 @@ function ReminderForm({ onDone }: { onDone: () => void }) {
         </div>
         {days.map((d) => <input key={d} type="hidden" name="days" value={d} />)}
       </Field>
-      <SubmitButton size="lg">Simpan pengingat</SubmitButton>
+      <SubmitButton pending={actionPending} size="lg">Simpan pengingat</SubmitButton>
     </form>
   );
 }

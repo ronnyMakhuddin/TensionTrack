@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { registerAction } from "@/actions/auth";
-import { Field, SubmitButton } from "@/components/form-bits";
+import { Field, SubmitButton, useNoResetSubmit } from "@/components/form-bits";
 import { Input } from "@/components/ui/input";
 
 export default function RegisterPage() {
-  const [state, action] = useActionState(registerAction, null);
+  const [state, actionDispatch, actionPending] = useActionState(registerAction, null);
+  const action = useNoResetSubmit(actionDispatch);
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight">Buat akun baru</h1>
       <p className="mt-1 text-sm text-muted-foreground">Gratis. Data Anda tersimpan aman dan hanya bisa dilihat oleh Anda.</p>
-      <form action={action} className="mt-7 space-y-4">
+      <form onSubmit={action} className="mt-7 space-y-4">
         <Field label="Nama panggilan" htmlFor="name" error={state?.errors?.name}>
           <Input id="name" name="name" autoComplete="name" placeholder="mis. Pak Budi" required />
         </Field>
@@ -23,7 +24,7 @@ export default function RegisterPage() {
           <Input id="password" name="password" type="password" autoComplete="new-password" placeholder="••••••" required minLength={6} />
         </Field>
         {state?.message && !state.ok && <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">{state.message}</p>}
-        <SubmitButton size="lg">Daftar & mulai</SubmitButton>
+        <SubmitButton pending={actionPending} size="lg">Daftar & mulai</SubmitButton>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Sudah punya akun? <Link href="/login" className="font-semibold text-primary">Masuk</Link>
