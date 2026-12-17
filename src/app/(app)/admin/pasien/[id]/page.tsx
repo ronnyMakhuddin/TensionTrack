@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Bed, Footprints, MessageCircle, Pill, Smile, Utensils } from "lucide-react";
+import { ArrowLeft, Bed, Eye, Footprints, MessageCircle, Pill, Smile, Utensils } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
-import { canViewPatient, getUserById, listNurses } from "@/lib/admin";
+import { canViewPatient, getUserById, listNurses, listPatients } from "@/lib/admin";
 import { ROLE_LABEL } from "@/lib/types";
 import { computeHealthScore, getActivityLogs, getDailySeries, getFoodLogs, getMedLogs, getMoodLogs, getReminders, getSleepLogs, medAdherence } from "@/lib/data";
 import { relativeTime } from "@/lib/format";
@@ -22,6 +22,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const patient = await getUserById(id);
   if (!patient || !canViewPatient(viewer, patient)) notFound();
   const nurses = viewer.is_admin ? await listNurses() : [];
+  // Admin memantau ners: tampilkan pasien dampingan ners ini.
+  const nursePatients = viewer.is_admin && patient.role === "ners"
+    ? (await listPatients({ ...patient, is_admin: false }, "")).filter((p) => p.role === "pasien") : null;
 
   const [report, series, food, activity, sleep, mood, med, reminders] = await Promise.all([
     getReport(patient), getDailySeries(id, 30), getFoodLogs(id, 8), getActivityLogs(id, 8), getSleepLogs(id, 8), getMoodLogs(id, 8), getMedLogs(id, 60), getReminders(id),
@@ -52,6 +55,34 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
+      {nursePatients && (
+        <section className="card-soft no-print mb-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-semibold">Pasien dampingan ({nursePatients.length})</div>
+              <div className="text-xs text-muted-foreground">{nursePatients.filter((p) => p.priority >= 20).length} perlu perhatian · {nursePatients.filter((p) => p.n7 > 0).length} aktif ukur 7 hari</div>
+            </div>
+            <Link href={`/admin?ners=${patient.id}`} className="chip" data-active="true"><Eye className="size-4" /> Cek ners</Link>
+          </div>
+          {nursePatients.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Belum ada pasien yang ditugaskan.</p> : (
+            <ul className="mt-3 divide-y divide-border/70">
+              {nursePatients.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/admin/pasien/${p.id}`} className="flex items-center justify-between gap-3 py-2 text-sm hover:text-primary">
+                    <span className="truncate font-medium">{p.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {p.last_s != null ? <b className={p.category?.text}>{p.last_s}/{p.last_d}</b> : "belum ukur"}
+                      {p.last_at ? ` · ${relativeTime(p.last_at)}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!nursePatients && (<>
       <div className="no-print grid gap-4 lg:grid-cols-12">
         <section className="card-soft p-5 lg:col-span-8">
           <div className="font-semibold">Tren tensi 30 hari</div>
@@ -82,6 +113,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
       <div className="mt-4">
         <ReportView user={patient} report={report} />
       </div>
+      </>)}
     </>
   );
 }
