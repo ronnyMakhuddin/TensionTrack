@@ -62,7 +62,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
               <div className="font-semibold">Pasien dampingan ({nursePatients.length})</div>
               <div className="text-xs text-muted-foreground">{nursePatients.filter((p) => p.priority >= 20).length} perlu perhatian · {nursePatients.filter((p) => p.n7 > 0).length} aktif ukur 7 hari</div>
             </div>
-            <Link href={`/admin?ners=${patient.id}`} className="chip" data-active="true"><Eye className="size-4" /> Cek seperti ners ini</Link>
+            <Link href={`/admin?ners=${patient.id}`} className="chip" data-active="true"><Eye className="size-4" /> Pantau pasien dampingan</Link>
           </div>
           {nursePatients.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Belum ada pasien yang ditugaskan.</p> : (
             <ul className="mt-3 divide-y divide-border/70">

@@ -53,20 +53,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Panel Perawat"
-        description={asNurse ? <>Mode supervisor: Anda melihat panel persis seperti yang dilihat <b>{asNurse.name}</b>.</>
+        description={asNurse ? <>Mode pantau: Anda melihat panel persis seperti yang dilihat <b>{asNurse.name}</b>.</>
           : viewer.is_admin ? "Admin: pantau semua pasien, awasi Ners Counselor, atur peran, dan tugaskan ners." : "Pasien dampingan Anda. Yang perlu perhatian tampil paling atas."} />
 
       {asNurse && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-ai/30 bg-ai-soft p-4 text-sm">
           <Eye className="size-5 shrink-0 text-ai" />
           <div className="min-w-0 flex-1">
-            <div className="font-semibold">Melihat sebagai supervisor: {asNurse.name}</div>
+            <div className="font-semibold">Memantau ners: {asNurse.name}</div>
             <div className="text-xs text-muted-foreground">{ROLE_LABEL.ners}{asNurse.phone ? ` · ${asNurse.phone}` : ""} · {all.length} pasien dampingan</div>
           </div>
           {asNurse.phone && (
             <a href={waLink(asNurse.phone, `Halo ${asNurse.name}, saya admin TensionTrack.`)} target="_blank" rel="noreferrer" className="chip"><MessageCircle className="size-4" /> WA ners</a>
           )}
-          <Link href="/admin?f=ners" className="chip"><X className="size-4" /> Keluar mode supervisor</Link>
+          <Link href="/admin?f=ners" className="chip"><X className="size-4" /> Selesai memantau</Link>
         </div>
       )}
 
@@ -182,7 +182,7 @@ function NurseGrid({ nurses }: { nurses: NurseStat[] }) {
             {n.total === 0 ? "Belum ada pasien dampingan." : n.lastAt ? `Ukur tensi terakhir pasiennya ${relativeTime(n.lastAt)}` : "Pasiennya belum pernah ukur tensi."}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/admin?ners=${n.id}`} className="chip" data-active="true"><Eye className="size-4" /> Cek seperti ners ini</Link>
+            <Link href={`/admin?ners=${n.id}`} className="chip" data-active="true"><Eye className="size-4" /> Pantau pasien dampingan</Link>
             <Link href={`/admin/pasien/${n.id}`} className="chip">Profil & peran</Link>
             {n.phone && <a href={waLink(n.phone, `Halo ${n.name}, saya admin TensionTrack.`)} target="_blank" rel="noreferrer" className="chip"><MessageCircle className="size-4" /> WA</a>}
           </div>
