@@ -52,7 +52,7 @@ export function LogCenter({ initialTab, data, medNames, userMeds, gender }: {
           ))}
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" key={tab}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" key={tab}>
         {tab === "tensi" && <BpTab rows={data.bp} />}
         {tab === "makan" && <FoodTab rows={data.food} />}
         {tab === "aktivitas" && <ActivityTab rows={data.activity} />}
