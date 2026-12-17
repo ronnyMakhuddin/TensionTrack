@@ -14,6 +14,8 @@ export type User = {
   phone: string | null;
   role: string;
   nurse_id: string | null;
+  /** 'menunggu' | 'aktif' | 'ditolak' — pasien baru perlu disetujui admin/ners */
+  status: string;
   /** admin aplikasi */
   is_admin: boolean;
   /** admin atau ners (boleh membuka Panel Perawat) */
@@ -45,3 +47,5 @@ export type ActionResult = { ok: boolean; message?: string; errors?: Record<stri
 
 export type Role = "admin" | "ners" | "pasien";
 export const ROLE_LABEL: Record<string, string> = { admin: "Admin", ners: "Ners Counselor", pasien: "Pasien" };
+
+export type AccountStatus = "menunggu" | "aktif" | "ditolak";

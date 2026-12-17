@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Search, ShieldCheck, Users, Activity, CalendarX, Eye, MessageCircle, Stethoscope, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, UserPlus, Search, ShieldCheck, Users, Activity, CalendarX, Eye, MessageCircle, Stethoscope, X } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/types";
-import { listPatients, type PatientRow } from "@/lib/admin";
+import { listNurses, listPending, listPatients, type PatientRow } from "@/lib/admin";
+import { PendingList } from "@/components/admin/pending-list";
 import { relativeTime } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
 import { BpBadge } from "@/components/bp-gauge";
@@ -40,7 +41,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const list = f === "perhatian" ? all.filter(needs) : f === "jarang" ? all.filter(rare) : f === "tanpa-ners" ? all.filter((p) => !p.nurse_id) : f === "staf" ? everyone.filter((p) => p.role !== "pasien") : all;
   const activeWeek = all.filter((p) => p.n7 > 0).length;
   const nurseView = viewer.is_admin && f === "ners";
-  const filters = FILTERS.filter((x) => !x.admin || (viewer.is_admin && !asNurse));
+  const pendingRows = asNurse ? [] : await listPending(viewer);
+  const waitingCount = pendingRows.filter((r) => r.status === "menunggu").length;
+  const pendingView = f === "menunggu" && !asNurse;
+  const nurseOptions = pendingView && viewer.is_admin ? (await listNurses()).map((n) => ({ id: n.id, name: n.name })) : [];
+  const filters = [
+    ...(asNurse ? [] : [{ key: "menunggu", label: `Menunggu persetujuan${waitingCount ? ` (${waitingCount})` : ""}`, admin: false }]),
+    ...FILTERS.filter((x) => !x.admin || (viewer.is_admin && !asNurse)),
+  ];
   const href = (key: string) => `/admin?f=${key}${q ? `&q=${encodeURIComponent(q)}` : ""}${asNurse && key !== "ners" ? `&ners=${asNurse.id}` : ""}`;
   // Ringkasan beban kerja tiap ners (dari seluruh pasien, tidak terpengaruh pencarian).
   const allPatients = q ? (await listPatients(viewer, "")).filter((p) => p.role === "pasien") : patients;
@@ -70,6 +78,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
+      {waitingCount > 0 && !pendingView && (
+        <Link href="/admin?f=menunggu" className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <UserPlus className="size-5 shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{waitingCount} pendaftar baru menunggu persetujuan</div>
+            <div className="text-xs text-muted-foreground">Pastikan mereka memang peserta program sebelum datanya masuk.</div>
+          </div>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat icon={Users} tile="bg-accent text-primary" label={viewer.is_admin && !asNurse ? "Total pasien" : "Pasien dampingan"} value={all.length} />
         <Stat icon={AlertTriangle} tile="bg-red-100 text-red-600 dark:bg-red-500/15" label="Perlu perhatian" value={all.filter(needs).length} />
@@ -91,7 +110,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      {nurseView ? (
+      {pendingView ? (
+        <PendingList rows={pendingRows} nurses={nurseOptions} isAdmin={viewer.is_admin} viewerName={viewer.name} />
+      ) : nurseView ? (
         <NurseGrid nurses={nurseStats} />
       ) : (
       <section className="card-soft mt-4 overflow-hidden">

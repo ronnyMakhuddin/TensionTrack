@@ -43,7 +43,7 @@ function ThemeToggle({ className }: { className?: string }) {
   );
 }
 
-export function AppShell({ userName, isAdmin = false, children }: { userName: string; isAdmin?: boolean; children: React.ReactNode }) {
+export function AppShell({ userName, isAdmin = false, pendingCount = 0, children }: { userName: string; isAdmin?: boolean; pendingCount?: number; children: React.ReactNode }) {
   const pathname = usePathname();
   const nav = isAdmin ? [...NAV, { href: "/admin", label: "Panel Perawat", icon: Stethoscope }] : NAV;
   const [moreOpen, setMoreOpen] = useState(false);
@@ -68,6 +68,7 @@ export function AppShell({ userName, isAdmin = false, children }: { userName: st
                 <item.icon className={cn("size-5", active && "text-primary")} />
                 {item.label}
                 {item.href === "/coach" && <span className="ml-auto rounded-full bg-ai-soft px-2 py-0.5 text-[10px] font-bold text-ai">AI</span>}
+                {item.href === "/admin" && pendingCount > 0 && <PendingBadge n={pendingCount} />}
               </Link>
             );
           })}
@@ -109,7 +110,10 @@ export function AppShell({ userName, isAdmin = false, children }: { userName: st
           <button type="button" onClick={() => setMoreOpen(true)}
             className={cn("flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold",
               ["/pengingat", "/info", "/laporan", "/profil", "/admin"].some((h) => isActive(pathname, h)) ? "text-primary" : "text-muted-foreground")}>
-            <Menu className="size-[22px]" />
+            <span className="relative">
+              <Menu className="size-[22px]" />
+              {isAdmin && pendingCount > 0 && <span className="absolute -right-1.5 -top-1 size-2.5 rounded-full bg-heart ring-2 ring-card" />}
+            </span>
             Lainnya
           </button>
         </div>
@@ -125,6 +129,7 @@ export function AppShell({ userName, isAdmin = false, children }: { userName: st
                   isActive(pathname, item.href) && "border-primary bg-accent text-accent-foreground")}>
                 <span className="icon-tile bg-accent text-primary"><item.icon className="size-5" /></span>
                 {item.label}
+                {item.href === "/admin" && pendingCount > 0 && <PendingBadge n={pendingCount} />}
               </Link>
             ))}
           </div>
@@ -148,5 +153,11 @@ function BottomItem({ href, label, icon: Icon, active }: { href: string; label: 
       <Icon className="size-[22px]" strokeWidth={active ? 2.4 : 2} />
       {label}
     </Link>
+  );
+}
+
+function PendingBadge({ n }: { n: number }) {
+  return (
+    <span title={`${n} pendaftar menunggu persetujuan`} className="ml-auto rounded-full bg-heart px-2 py-0.5 text-[10px] font-bold text-white">{n}</span>
   );
 }

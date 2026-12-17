@@ -11,6 +11,7 @@ const registerSchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 huruf."),
   email: z.string().trim().toLowerCase().email("Email tidak valid."),
   password: z.string().min(6, "Kata sandi minimal 6 karakter."),
+  phone: z.string().trim().regex(/^\+?[0-9\s-]{8,20}$/, "Nomor WhatsApp tidak valid."),
 });
 
 const loginSchema = z.object({
@@ -27,20 +28,21 @@ function fieldErrors(err: z.ZodError) {
 export async function registerAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
-  const { name, email, password } = parsed.data;
+  const { name, email, password, phone } = parsed.data;
   const sql = getSql();
   const exists = await sql`SELECT 1 FROM tension_track.users WHERE email = ${email}`;
   if (exists.length) return { ok: false, errors: { email: "Email sudah terdaftar. Silakan masuk." } };
   const hash = await bcrypt.hash(password, 10);
-  const rows = await sql`INSERT INTO tension_track.users (email, password_hash, name)
-    VALUES (${email}, ${hash}, ${name}) RETURNING id, name`;
+  // Pasien baru berstatus 'menunggu' sampai disetujui admin/ners (link daftar bisa tersebar ke orang lain).
+  const rows = await sql`INSERT INTO tension_track.users (email, password_hash, name, phone, status)
+    VALUES (${email}, ${hash}, ${name}, ${phone.replace(/[\s-]/g, "")}, 'menunggu') RETURNING id, name`;
   const user = rows[0] as { id: string; name: string };
   // Pengingat awal yang berguna
   await sql`INSERT INTO tension_track.reminders (user_id, title, type, time) VALUES
     (${user.id}, 'Ukur tekanan darah pagi', 'ukur', '07:00'),
     (${user.id}, 'Ukur tekanan darah malam', 'ukur', '20:00')`;
   await createSession(user);
-  redirect("/profil?baru=1");
+  redirect("/menunggu");
 }
 
 export async function loginAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {

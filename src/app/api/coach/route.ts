@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isApproved } from "@/lib/auth";
 import { AI_SAFETY, aiConfigured, streamChat, type ChatMessage } from "@/lib/ai";
 import { buildHealthContext } from "@/lib/data";
 import { getSql } from "@/lib/db";
@@ -9,6 +9,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return new Response("Tidak terautentikasi", { status: 401 });
+  if (!isApproved(user)) return new Response("Akun Anda masih menunggu persetujuan.", { status: 403 });
   if (!aiConfigured()) return new Response("Fitur AI belum aktif: OPENROUTER_API_KEY belum diatur di server.", { status: 503 });
 
   const body = await req.json().catch(() => null);
