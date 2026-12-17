@@ -182,7 +182,7 @@ function NurseGrid({ nurses }: { nurses: NurseStat[] }) {
             {n.total === 0 ? "Belum ada pasien dampingan." : n.lastAt ? `Ukur tensi terakhir pasiennya ${relativeTime(n.lastAt)}` : "Pasiennya belum pernah ukur tensi."}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/admin?ners=${n.id}`} className="chip" data-active="true"><Eye className="size-4" /> Pantau pasien dampingan</Link>
+            <Link href={`/admin?ners=${n.id}`} className="chip" data-active="true"><Eye className="size-4" /> Cek ners</Link>
             <Link href={`/admin/pasien/${n.id}`} className="chip">Profil & peran</Link>
             {n.phone && <a href={waLink(n.phone, `Halo ${n.name}, saya admin TensionTrack.`)} target="_blank" rel="noreferrer" className="chip"><MessageCircle className="size-4" /> WA</a>}
           </div>
