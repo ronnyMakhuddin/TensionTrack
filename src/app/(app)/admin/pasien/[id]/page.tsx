@@ -1,3 +1,4 @@
+import { symptomTexts } from "@/lib/stress";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Bed, Eye, FlaskConical, Footprints, MessageCircle, Pill, Smile, Utensils } from "lucide-react";
@@ -105,7 +106,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
             <Mini icon={Utensils} title="Makan" items={food.map((f) => ({ at: f.logged_at, text: `${f.meal}: ${f.description}`, extra: `garam ${f.salt_level}`, warn: f.salt_level === "tinggi" }))} />
             <Mini icon={Footprints} title="Aktivitas" items={activity.map((a) => ({ at: a.logged_at, text: `${a.kind} ${a.minutes ? `${a.minutes} mnt` : ""}`, extra: a.steps ? `${a.steps} langkah` : a.intensity }))} />
             <Mini icon={Bed} title="Tidur" items={sleep.map((s) => ({ at: s.logged_at, text: `${s.hours} jam`, extra: `kualitas ${s.quality}/5`, warn: s.hours < 6 }))} />
-            <Mini icon={Smile} title="Stres" items={mood.map((m) => ({ at: m.logged_at, text: `Stres ${m.stress}/5`, extra: m.note ?? "", warn: m.stress >= 4 }))} />
+            <Mini icon={Smile} title="Stres" items={mood.map((m) => ({ at: m.logged_at, text: `Stres ${m.stress}/5${m.symptoms ? ` (${m.symptoms.length} gejala)` : ""}`, extra: [symptomTexts(m.symptoms).join(", "), m.note].filter(Boolean).join(" · "), warn: m.stress >= 4 }))} />
             <Mini icon={Pill} title="Obat diminum" items={med.slice(0, 8).map((m) => ({ at: m.taken_at, text: m.title }))} />
             <Mini icon={FlaskConical} title="Hasil lab" items={lab.map((l) => {
               const t = labTest(l.test);
