@@ -53,6 +53,7 @@ export async function listPatients(viewer: User, search = ""): Promise<PatientRo
       WHERE user_id = u.id AND measured_at > now() - interval '7 days') a7 ON true
     WHERE (lower(u.name) LIKE ${q} OR lower(u.email) LIKE ${q} OR coalesce(u.phone, '') LIKE ${q})
       AND (${onlyNurse}::uuid IS NULL OR u.nurse_id = ${onlyNurse}::uuid)
+      AND (u.status = 'aktif' OR u.role <> 'pasien')
     ORDER BY u.created_at DESC
     LIMIT 500`;
 
@@ -86,11 +87,31 @@ export async function listPatients(viewer: User, search = ""): Promise<PatientRo
 export async function getUserById(id: string) {
   const sql = getSql();
   const rows = await sql`SELECT id, email, name, birth_year, gender, health_history, medications,
-      target_systolic, target_diastolic, step_goal, active_minutes_goal, nurse_phone, phone, role, nurse_id, created_at
+      target_systolic, target_diastolic, step_goal, active_minutes_goal, nurse_phone, phone, role, nurse_id, status, created_at
     FROM tension_track.users WHERE id = ${id}`;
   const u = rows[0];
   if (!u) return null;
   return { ...u, created_at: iso(u.created_at)!, is_admin: u.role === "admin", is_staff: u.role !== "pasien" } as User;
+}
+
+export type PendingRow = { id: string; name: string; email: string; phone: string | null; status: string; created_at: string; reviewed_at: string | null; reviewer_name: string | null };
+
+/** Pendaftar yang belum disetujui. Ners melihat yang menunggu saja; admin juga melihat yang ditolak. */
+export async function listPending(viewer: User): Promise<PendingRow[]> {
+  const rows = await getSql()`
+    SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at, u.reviewed_at, r.name AS reviewer_name
+    FROM tension_track.users u
+    LEFT JOIN tension_track.users r ON r.id = u.reviewed_by
+    WHERE u.role = 'pasien' AND u.status <> 'aktif'
+      AND (${viewer.is_admin}::boolean OR u.status = 'menunggu')
+    ORDER BY u.status = 'menunggu' DESC, u.created_at DESC
+    LIMIT 300`;
+  return rows.map((r) => ({ ...(r as PendingRow), created_at: iso(r.created_at)!, reviewed_at: iso(r.reviewed_at) }));
+}
+
+export async function countPending(): Promise<number> {
+  const rows = await getSql()`SELECT count(*)::int AS n FROM tension_track.users WHERE role = 'pasien' AND status = 'menunggu'`;
+  return (rows[0] as { n: number }).n;
 }
 
 export type NurseOption = { id: string; name: string; phone: string | null };

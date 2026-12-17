@@ -120,3 +120,9 @@ CREATE INDEX IF NOT EXISTS lab_user_time ON tension_track.lab_results(user_id, m
 
 -- v2.3: tingkat stres dihitung dari ceklis gejala (4 domain). Simpan kunci gejala yang dicentang.
 ALTER TABLE tension_track.mood_logs ADD COLUMN IF NOT EXISTS symptoms text[];
+
+-- v2.4: pendaftaran pasien perlu persetujuan admin/ners. 'menunggu' | 'aktif' | 'ditolak'.
+-- Akun yang sudah ada otomatis 'aktif' (DEFAULT mengisi baris lama).
+ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'aktif';
+ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS reviewed_by uuid REFERENCES tension_track.users(id) ON DELETE SET NULL;
+ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
