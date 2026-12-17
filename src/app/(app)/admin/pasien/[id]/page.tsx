@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Bed, Eye, Footprints, MessageCircle, Pill, Smile, Utensils } from "lucide-react";
+import { ArrowLeft, Bed, Eye, FlaskConical, Footprints, MessageCircle, Pill, Smile, Utensils } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { canViewPatient, getUserById, listNurses, listPatients } from "@/lib/admin";
 import { ROLE_LABEL } from "@/lib/types";
-import { computeHealthScore, getActivityLogs, getDailySeries, getFoodLogs, getMedLogs, getMoodLogs, getReminders, getSleepLogs, medAdherence } from "@/lib/data";
+import { computeHealthScore, getActivityLogs, getDailySeries, getFoodLogs, getLabResults, getMedLogs, getMoodLogs, getReminders, getSleepLogs, medAdherence } from "@/lib/data";
 import { relativeTime } from "@/lib/format";
+import { classifyLab, fmtLabValue, labTest } from "@/lib/lab";
 import { BpTrendChart } from "@/components/charts";
 import { ScoreRing } from "@/components/score-ring";
 import { ReportView, getReport } from "@/components/report-view";
@@ -26,8 +27,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const nursePatients = viewer.is_admin && patient.role === "ners"
     ? (await listPatients({ ...patient, is_admin: false }, "")).filter((p) => p.role === "pasien") : null;
 
-  const [report, series, food, activity, sleep, mood, med, reminders] = await Promise.all([
-    getReport(patient), getDailySeries(id, 30), getFoodLogs(id, 8), getActivityLogs(id, 8), getSleepLogs(id, 8), getMoodLogs(id, 8), getMedLogs(id, 60), getReminders(id),
+  const [report, series, food, activity, sleep, mood, med, reminders, lab] = await Promise.all([
+    getReport(patient), getDailySeries(id, 30), getFoodLogs(id, 8), getActivityLogs(id, 8), getSleepLogs(id, 8), getMoodLogs(id, 8), getMedLogs(id, 60), getReminders(id), getLabResults(id, 8),
   ]);
   const score = computeHealthScore(series, patient, medAdherence(reminders, med));
   const greetMsg = `Halo ${patient.name}, saya perawat pendamping TensionTrack. Bagaimana kondisi Anda hari ini?`;
@@ -106,6 +107,11 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
             <Mini icon={Bed} title="Tidur" items={sleep.map((s) => ({ at: s.logged_at, text: `${s.hours} jam`, extra: `kualitas ${s.quality}/5`, warn: s.hours < 6 }))} />
             <Mini icon={Smile} title="Stres" items={mood.map((m) => ({ at: m.logged_at, text: `Stres ${m.stress}/5`, extra: m.note ?? "", warn: m.stress >= 4 }))} />
             <Mini icon={Pill} title="Obat diminum" items={med.slice(0, 8).map((m) => ({ at: m.taken_at, text: m.title }))} />
+            <Mini icon={FlaskConical} title="Hasil lab" items={lab.map((l) => {
+              const t = labTest(l.test);
+              const c = classifyLab(l.test, l.value, patient.gender);
+              return { at: l.measured_at, text: `${t?.short ?? l.test} ${fmtLabValue(l.test, l.value)} ${t?.unit ?? ""}`, extra: c.label, warn: c.level === "tinggi" };
+            })} />
           </div>
         </section>
       </div>

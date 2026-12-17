@@ -106,3 +106,14 @@ ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS phone text DEFAULT '';
 
 -- v2.1: peran 'admin' | 'ners' | 'pasien'; pasien dapat dihubungkan ke satu Ners Counselor
 ALTER TABLE tension_track.users ADD COLUMN IF NOT EXISTS nurse_id uuid REFERENCES tension_track.users(id) ON DELETE SET NULL;
+
+-- v2.2: hasil lab (kolesterol, gula darah, asam urat). Satu baris per pemeriksaan.
+CREATE TABLE IF NOT EXISTS tension_track.lab_results (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES tension_track.users(id) ON DELETE CASCADE,
+  test text NOT NULL,
+  value numeric(6,1) NOT NULL,
+  note text,
+  measured_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lab_user_time ON tension_track.lab_results(user_id, measured_at DESC);

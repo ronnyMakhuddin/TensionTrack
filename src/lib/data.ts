@@ -1,7 +1,8 @@
 import { getSql } from "./db";
 import { APP_TZ, dayKey, weekdayIndex } from "./format";
 import { avg, classifyBp } from "./bp";
-import type { ActivityLog, BpReading, FoodLog, MedLog, MoodLog, Reminder, SleepLog, User } from "./types";
+import { classifyLab, fmtLabValue, labTest } from "./lab";
+import type { ActivityLog, BpReading, FoodLog, LabResult, MedLog, MoodLog, Reminder, SleepLog, User } from "./types";
 
 const iso = (d: unknown) => new Date(d as string).toISOString();
 
@@ -48,6 +49,19 @@ export async function getMedLogs(userId: string, limit = 60): Promise<MedLog[]> 
   const rows = await sql`SELECT id, reminder_id, title, taken_at FROM tension_track.med_logs
     WHERE user_id = ${userId} ORDER BY taken_at DESC LIMIT ${limit}`;
   return rows.map((r) => ({ ...(r as MedLog), taken_at: iso(r.taken_at) }));
+}
+
+export async function getLabResults(userId: string, limit = 60): Promise<LabResult[]> {
+  const sql = getSql();
+  const rows = await sql`SELECT id, test, value::float8 AS value, note, measured_at FROM tension_track.lab_results
+    WHERE user_id = ${userId} ORDER BY measured_at DESC LIMIT ${limit}`;
+  return rows.map((r) => ({ ...(r as LabResult), measured_at: iso(r.measured_at) }));
+}
+
+/** Hasil terbaru per jenis pemeriksaan. */
+export function latestLabs(rows: LabResult[]): LabResult[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => (seen.has(r.test) ? false : (seen.add(r.test), true)));
 }
 
 export async function getReminders(userId: string): Promise<Reminder[]> {
@@ -160,11 +174,12 @@ export function medAdherence(reminders: Reminder[], medLogs: MedLog[]): number |
 
 /** Ringkasan data kesehatan dalam teks untuk konteks AI. */
 export async function buildHealthContext(user: User): Promise<string> {
-  const [bp, series, food, reminders] = await Promise.all([
+  const [bp, series, food, reminders, labs] = await Promise.all([
     getBpReadings(user.id, 30, 15),
     getDailySeries(user.id, 14),
     getFoodLogs(user.id, 15),
     getReminders(user.id),
+    getLabResults(user.id, 40),
   ]);
   const age = user.birth_year ? new Date().getFullYear() - user.birth_year : null;
   const lines: string[] = [];
@@ -178,6 +193,11 @@ export async function buildHealthContext(user: User): Promise<string> {
   lines.push(series.filter((p) => p.minutes || p.sleep || p.stress || p.salty || p.systolic).map((p) => `- ${p.day}: aktif ${p.minutes}m, ${p.steps} langkah, tidur ${p.sleep ?? "-"}j, stres ${p.stress ?? "-"}, asin ${p.salty}`).join("\n") || "- belum ada data");
   lines.push("Makanan terakhir:");
   lines.push(food.length ? food.map((f) => `- ${dayKey(f.logged_at)} ${f.meal}: ${f.description} (garam ${f.salt_level})`).join("\n") : "- belum ada data");
+  const lab = latestLabs(labs);
+  if (lab.length) {
+    lines.push("Hasil lab terbaru (kolesterol, gula darah, asam urat):");
+    lines.push(lab.map((r) => `- ${labTest(r.test)?.label ?? r.test}: ${fmtLabValue(r.test, r.value)} ${labTest(r.test)?.unit ?? ""} (${classifyLab(r.test, r.value, user.gender).label}, ${dayKey(r.measured_at)})`).join("\n"));
+  }
   const meds = reminders.filter((r) => r.type === "obat");
   if (meds.length) lines.push(`Jadwal obat: ${meds.map((m) => `${m.title} ${m.time}`).join(", ")}`);
   return lines.join("\n");

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import type { ActionResult } from "@/lib/types";
+import { LAB_TESTS } from "@/lib/lab";
 
 const num = (min: number, max: number, label: string) =>
   z.coerce.number({ invalid_type_error: `${label} harus angka.` }).int(`${label} harus bilangan bulat.`).min(min, `${label} minimal ${min}.`).max(max, `${label} maksimal ${max}.`);
@@ -135,6 +136,32 @@ export async function takeMedAction(reminderId: string, title: string) {
   refresh();
 }
 
+export async function addLabAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const whenP = when.safeParse(form.get("when") || undefined);
+  if (!whenP.success) return errors(whenP.error);
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  const out: Record<string, string> = {};
+  const values: { test: string; value: number }[] = [];
+  for (const t of LAB_TESTS) {
+    const raw = String(form.get(t.key) ?? "").trim().replace(",", ".");
+    if (!raw) continue;
+    const v = Number(raw);
+    if (!Number.isFinite(v)) out[t.key] = `${t.label} harus angka.`;
+    else if (v < t.min || v > t.max) out[t.key] = `${t.label} antara ${t.min}–${t.max} ${t.unit}.`;
+    else values.push({ test: t.key, value: Math.round(v * 10) / 10 });
+  }
+  if (Object.keys(out).length) return { ok: false, errors: out, message: Object.values(out)[0] };
+  if (!values.length) return { ok: false, message: "Isi minimal satu hasil lab.", errors: { _: "Isi minimal satu hasil lab." } };
+  const sql = getSql();
+  for (const v of values) {
+    await sql`INSERT INTO tension_track.lab_results (user_id, test, value, note, measured_at)
+      VALUES (${user.id}, ${v.test}, ${v.value}, ${note}, ${whenP.data.toISOString()})`;
+  }
+  refresh();
+  return { ok: true, message: values.length > 1 ? `${values.length} hasil lab tersimpan.` : "Hasil lab tersimpan." };
+}
+
 const TABLES = {
   bp: "bp_readings",
   food: "food_logs",
@@ -142,6 +169,7 @@ const TABLES = {
   sleep: "sleep_logs",
   mood: "mood_logs",
   med: "med_logs",
+  lab: "lab_results",
 } as const;
 
 export async function deleteLogAction(kind: keyof typeof TABLES, id: string) {
@@ -154,6 +182,7 @@ export async function deleteLogAction(kind: keyof typeof TABLES, id: string) {
     case "sleep": await sql`DELETE FROM tension_track.sleep_logs WHERE id = ${id} AND user_id = ${user.id}`; break;
     case "mood": await sql`DELETE FROM tension_track.mood_logs WHERE id = ${id} AND user_id = ${user.id}`; break;
     case "med": await sql`DELETE FROM tension_track.med_logs WHERE id = ${id} AND user_id = ${user.id}`; break;
+    case "lab": await sql`DELETE FROM tension_track.lab_results WHERE id = ${id} AND user_id = ${user.id}`; break;
   }
   refresh();
 }

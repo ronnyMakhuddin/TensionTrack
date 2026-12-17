@@ -37,6 +37,7 @@ export type ActivityLog = { id: string; kind: string; minutes: number; steps: nu
 export type SleepLog = { id: string; hours: number; quality: number; logged_at: string };
 export type MoodLog = { id: string; stress: number; note: string | null; logged_at: string };
 export type MedLog = { id: string; reminder_id: string | null; title: string; taken_at: string };
+export type LabResult = { id: string; test: string; value: number; note: string | null; measured_at: string };
 export type Reminder = { id: string; title: string; type: string; time: string; days: number[]; enabled: boolean; created_at?: string };
 export type AiMessage = { id: string; role: "user" | "assistant"; content: string; created_at: string };
 
