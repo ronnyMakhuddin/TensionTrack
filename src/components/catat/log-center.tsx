@@ -2,8 +2,8 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import ReactMarkdown from "react-markdown";
-import { Bed, Footprints, HeartPulse, Minus, Pill, Plus, Smile, Sparkles, Utensils } from "lucide-react";
-import { addActivityAction, addBpAction, addFoodAction, addMedAction, addMoodAction, addSleepAction } from "@/actions/logs";
+import { Bed, FlaskConical, Footprints, HeartPulse, Minus, Pill, Plus, Smile, Sparkles, Utensils } from "lucide-react";
+import { addActivityAction, addBpAction, addFoodAction, addLabAction, addMedAction, addMoodAction, addSleepAction } from "@/actions/logs";
 import { dietFeedbackAction } from "@/actions/ai";
 import { ChipGroup, Field, SubmitButton, useNoResetSubmit, nowLocalWIB, useActionFeedback } from "@/components/form-bits";
 import { History } from "@/components/catat/history";
@@ -13,10 +13,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { classifyBp } from "@/lib/bp";
 import { cn } from "@/lib/utils";
-import type { ActivityLog, BpReading, FoodLog, MedLog, MoodLog, SleepLog } from "@/lib/types";
+import { LAB_ADVICE, LAB_GROUPS, LAB_TESTS, classifyLab, fmtLabValue, labTest, type LabGroup } from "@/lib/lab";
+import type { ActivityLog, BpReading, FoodLog, LabResult, MedLog, MoodLog, SleepLog } from "@/lib/types";
 
 const TABS = [
   { key: "tensi", label: "Tensi", icon: HeartPulse },
+  { key: "lab", label: "Hasil lab", icon: FlaskConical },
   { key: "makan", label: "Makan", icon: Utensils },
   { key: "aktivitas", label: "Aktivitas", icon: Footprints },
   { key: "tidur", label: "Tidur", icon: Bed },
@@ -25,10 +27,10 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-type Data = { bp: BpReading[]; food: FoodLog[]; activity: ActivityLog[]; sleep: SleepLog[]; mood: MoodLog[]; med: MedLog[] };
+type Data = { bp: BpReading[]; food: FoodLog[]; activity: ActivityLog[]; sleep: SleepLog[]; mood: MoodLog[]; med: MedLog[]; lab: LabResult[] };
 
-export function LogCenter({ initialTab, data, medNames, userMeds }: {
-  initialTab?: string; data: Data; medNames: { id: string; title: string }[]; userMeds: string;
+export function LogCenter({ initialTab, data, medNames, userMeds, gender }: {
+  initialTab?: string; data: Data; medNames: { id: string; title: string }[]; userMeds: string; gender?: string | null;
 }) {
   const [tab, setTab] = useState<TabKey>(TABS.some((t) => t.key === initialTab) ? (initialTab as TabKey) : "tensi");
   useEffect(() => {
@@ -56,6 +58,7 @@ export function LogCenter({ initialTab, data, medNames, userMeds }: {
         {tab === "tidur" && <SleepTab rows={data.sleep} />}
         {tab === "stres" && <MoodTab rows={data.mood} />}
         {tab === "obat" && <MedTab rows={data.med} medNames={medNames} userMeds={userMeds} />}
+        {tab === "lab" && <LabTab rows={data.lab} gender={gender} />}
       </div>
     </div>
   );
@@ -382,6 +385,110 @@ function MedTab({ rows, medNames, userMeds }: { rows: MedLog[]; medNames: { id: 
       </FormCard>
       <History kind="med" empty="Belum ada catatan minum obat."
         rows={rows.map((r) => ({ id: r.id, at: r.taken_at, title: r.title, icon: <Pill className="size-[18px]" />, tile: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15" }))} />
+    </>
+  );
+}
+
+/* ---------------- Hasil lab ---------------- */
+const LAB_TILE = "bg-violet-100 text-violet-600 dark:bg-violet-500/15";
+
+function LabTab({ rows, gender }: { rows: LabResult[]; gender?: string | null }) {
+  const [state, actionDispatch, actionPending] = useActionState(addLabAction, null);
+  const action = useNoResetSubmit(actionDispatch);
+  const [group, setGroup] = useState<LabGroup>("kolesterol");
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const ref = useActionFeedback(state, () => setVals({}));
+  const info = LAB_GROUPS.find((g) => g.key === group)!;
+  const filled = LAB_TESTS.filter((t) => vals[t.key]?.trim());
+  const flagged = filled
+    .map((t) => ({ t, v: Number(vals[t.key].replace(",", ".")) }))
+    .filter(({ t, v }) => Number.isFinite(v) && v >= t.min && v <= t.max && classifyLab(t.key, v, gender).level !== "normal");
+  const advice = [...new Set(flagged.map(({ t }) => t.group))];
+
+  // hasil terbaru per pemeriksaan
+  const latest = rows.filter((r, i) => rows.findIndex((x) => x.test === r.test) === i);
+
+  return (
+    <>
+      <div className="space-y-4">
+        <FormCard title="Catat hasil lab" desc="Kolesterol, gula darah, dan asam urat ikut menentukan risiko hipertensi." icon={FlaskConical} tile={LAB_TILE}>
+          <form ref={ref} onSubmit={action} className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {LAB_GROUPS.map((g) => {
+                const n = LAB_TESTS.filter((t) => t.group === g.key && vals[t.key]?.trim()).length;
+                return (
+                  <button key={g.key} type="button" data-active={group === g.key} className="chip" onClick={() => setGroup(g.key)}>
+                    {g.label}{n > 0 && <span className="ml-1 rounded-full bg-primary/15 px-1.5 text-[11px] font-bold">{n}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="rounded-2xl bg-secondary/60 p-3 text-xs leading-relaxed text-foreground/80">{info.desc}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {LAB_TESTS.map((t) => {
+                const raw = vals[t.key] ?? "";
+                if (t.group !== group) return raw ? <input key={t.key} type="hidden" name={t.key} value={raw} /> : null;
+                const v = Number(raw.replace(",", "."));
+                const status = raw && Number.isFinite(v) && v >= t.min && v <= t.max ? classifyLab(t.key, v, gender) : null;
+                return (
+                  <Field key={t.key} label={`${t.label} (${t.unit})`} htmlFor={t.key} hint={t.hint} error={state?.errors?.[t.key]}>
+                    <div className="relative">
+                      <Input id={t.key} name={t.key} inputMode="decimal" placeholder={t.placeholder} value={raw}
+                        onChange={(e) => setVals((p) => ({ ...p, [t.key]: e.target.value.replace(/[^\d.,]/g, "").slice(0, 6) }))}
+                        className={status ? "pr-28" : undefined} />
+                      {status && (
+                        <span className={cn("absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 py-0.5 text-[11px] font-bold", status.soft, status.text)}>{status.label}</span>
+                      )}
+                    </div>
+                  </Field>
+                );
+              })}
+            </div>
+            {advice.length > 0 && (
+              <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-foreground/80 dark:bg-amber-500/10">
+                {advice.map((g) => <p key={g}><b>{LAB_GROUPS.find((x) => x.key === g)?.label}:</b> {LAB_ADVICE[g]}</p>)}
+                <p className="text-muted-foreground">Diskusikan hasil ini dengan dokter atau perawat pendamping Anda.</p>
+              </div>
+            )}
+            {state?.errors?._ && <p className="text-xs font-medium text-destructive">{state.errors._}</p>}
+            <WhenField />
+            <Field label="Catatan (opsional)" htmlFor="lab_note"><Input id="lab_note" name="note" placeholder="mis. cek di puskesmas, puasa 10 jam" maxLength={300} /></Field>
+            <SubmitButton pending={actionPending} size="lg" className="bg-violet-600 hover:bg-violet-600/90">
+              Simpan hasil lab{filled.length > 1 ? ` (${filled.length})` : ""}
+            </SubmitButton>
+            <p className="text-xs text-muted-foreground">Nilai rujukan umum untuk dewasa. Bila berbeda, ikuti nilai rujukan dari laboratorium Anda.</p>
+          </form>
+        </FormCard>
+        {latest.length > 0 && (
+          <section className="card-soft p-5">
+            <div className="mb-3 font-semibold">Hasil terakhir</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {latest.map((r) => {
+                const t = labTest(r.test);
+                const c = classifyLab(r.test, r.value, gender);
+                return (
+                  <div key={r.id} className={cn("rounded-2xl p-3", c.soft)}>
+                    <div className="text-[11px] font-semibold text-muted-foreground">{t?.short ?? r.test}</div>
+                    <div className="text-xl font-extrabold tabular-nums">{fmtLabValue(r.test, r.value)} <span className="text-[11px] font-semibold text-muted-foreground">{t?.unit}</span></div>
+                    <div className={cn("text-[11px] font-bold", c.text)}>{c.label}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
+      <History kind="lab" empty="Belum ada catatan hasil lab."
+        rows={rows.map((r) => {
+          const t = labTest(r.test);
+          const c = classifyLab(r.test, r.value, gender);
+          return {
+            id: r.id, at: r.measured_at,
+            title: <>{t?.label ?? r.test} <span className="tabular-nums">{fmtLabValue(r.test, r.value)}</span> <span className="text-xs font-normal text-muted-foreground">{t?.unit}</span> <span className={cn("ml-1 text-xs font-bold", c.text)}>{c.label}</span></>,
+            sub: r.note ?? undefined,
+            icon: <FlaskConical className="size-[18px]" />, tile: LAB_TILE,
+          };
+        })} />
     </>
   );
 }
