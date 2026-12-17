@@ -1,3 +1,4 @@
+import { symptomTexts } from "./stress";
 import { getSql } from "./db";
 import { APP_TZ, dayKey, weekdayIndex } from "./format";
 import { avg, classifyBp } from "./bp";
@@ -39,7 +40,7 @@ export async function getSleepLogs(userId: string, limit = 40): Promise<SleepLog
 
 export async function getMoodLogs(userId: string, limit = 40): Promise<MoodLog[]> {
   const sql = getSql();
-  const rows = await sql`SELECT id, stress, note, logged_at FROM tension_track.mood_logs
+  const rows = await sql`SELECT id, stress, symptoms, note, logged_at FROM tension_track.mood_logs
     WHERE user_id = ${userId} ORDER BY logged_at DESC LIMIT ${limit}`;
   return rows.map((r) => ({ ...(r as MoodLog), logged_at: iso(r.logged_at) }));
 }
@@ -174,12 +175,13 @@ export function medAdherence(reminders: Reminder[], medLogs: MedLog[]): number |
 
 /** Ringkasan data kesehatan dalam teks untuk konteks AI. */
 export async function buildHealthContext(user: User): Promise<string> {
-  const [bp, series, food, reminders, labs] = await Promise.all([
+  const [bp, series, food, reminders, labs, moods] = await Promise.all([
     getBpReadings(user.id, 30, 15),
     getDailySeries(user.id, 14),
     getFoodLogs(user.id, 15),
     getReminders(user.id),
     getLabResults(user.id, 40),
+    getMoodLogs(user.id, 3),
   ]);
   const age = user.birth_year ? new Date().getFullYear() - user.birth_year : null;
   const lines: string[] = [];
@@ -193,6 +195,11 @@ export async function buildHealthContext(user: User): Promise<string> {
   lines.push(series.filter((p) => p.minutes || p.sleep || p.stress || p.salty || p.systolic).map((p) => `- ${p.day}: aktif ${p.minutes}m, ${p.steps} langkah, tidur ${p.sleep ?? "-"}j, stres ${p.stress ?? "-"}, asin ${p.salty}`).join("\n") || "- belum ada data");
   lines.push("Makanan terakhir:");
   lines.push(food.length ? food.map((f) => `- ${dayKey(f.logged_at)} ${f.meal}: ${f.description} (garam ${f.salt_level})`).join("\n") : "- belum ada data");
+  const moodWithSymptoms = moods.filter((m) => m.symptoms?.length);
+  if (moodWithSymptoms.length) {
+    lines.push("Ceklis gejala stres terakhir (skrining awal, bukan diagnosis):");
+    lines.push(moodWithSymptoms.map((m) => `- ${dayKey(m.logged_at)}: stres ${m.stress}/5, ${m.symptoms!.length} gejala: ${symptomTexts(m.symptoms).join("; ")}`).join("\n"));
+  }
   const lab = latestLabs(labs);
   if (lab.length) {
     lines.push("Hasil lab terbaru (kolesterol, gula darah, asam urat):");

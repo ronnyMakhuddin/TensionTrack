@@ -6,6 +6,7 @@ import { getSql } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import type { ActionResult } from "@/lib/types";
 import { LAB_TESTS } from "@/lib/lab";
+import { STRESS_ITEM_KEYS, stressLevel, stressLevelFromCount } from "@/lib/stress";
 
 const num = (min: number, max: number, label: string) =>
   z.coerce.number({ invalid_type_error: `${label} harus angka.` }).int(`${label} harus bilangan bulat.`).min(min, `${label} minimal ${min}.`).max(max, `${label} maksimal ${max}.`);
@@ -106,17 +107,19 @@ export async function addSleepAction(_: ActionResult | null, form: FormData): Pr
   return { ok: true, message: "Catatan tidur tersimpan." };
 }
 
-const moodSchema = z.object({ stress: num(1, 5, "Tingkat stres"), note: z.string().max(300).optional(), when });
+const moodSchema = z.object({ note: z.string().max(300).optional(), when });
 
 export async function addMoodAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await requireUser();
-  const p = moodSchema.safeParse(Object.fromEntries(form));
+  const p = moodSchema.safeParse({ note: form.get("note") ?? undefined, when: form.get("when") || undefined });
   if (!p.success) return errors(p.error);
   const v = p.data;
-  await getSql()`INSERT INTO tension_track.mood_logs (user_id, stress, note, logged_at)
-    VALUES (${user.id}, ${v.stress}, ${v.note || null}, ${v.when.toISOString()})`;
+  const symptoms = [...new Set(form.getAll("symptoms").map(String))].filter((k) => STRESS_ITEM_KEYS.includes(k));
+  const stress = stressLevelFromCount(symptoms.length);
+  await getSql()`INSERT INTO tension_track.mood_logs (user_id, stress, symptoms, note, logged_at)
+    VALUES (${user.id}, ${stress}, ${symptoms}, ${v.note || null}, ${v.when.toISOString()})`;
   refresh();
-  return { ok: true, message: "Suasana hati tersimpan." };
+  return { ok: true, message: `Tersimpan: ${symptoms.length} gejala, stres ${stressLevel(stress).l.toLowerCase()}.` };
 }
 
 export async function addMedAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {

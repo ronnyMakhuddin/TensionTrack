@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { classifyBp } from "@/lib/bp";
 import { cn } from "@/lib/utils";
+import { STRESS_CITATION, STRESS_DISCLAIMER, STRESS_DOMAINS, STRESS_ITEMS, STRESS_LEVELS, STRESS_REFERENCES, domainSummary, stressLevel, stressLevelFromCount } from "@/lib/stress";
 import { LAB_ADVICE, LAB_GROUPS, LAB_TESTS, classifyLab, fmtLabValue, labTest, type LabGroup } from "@/lib/lab";
 import type { ActivityLog, BpReading, FoodLog, LabResult, MedLog, MoodLog, SleepLog } from "@/lib/types";
 
@@ -308,47 +309,69 @@ function SleepTab({ rows }: { rows: SleepLog[] }) {
 }
 
 /* ---------------- Stres ---------------- */
-const MOODS = [
-  { v: "1", e: "😌", l: "Tenang" },
-  { v: "2", e: "🙂", l: "Ringan" },
-  { v: "3", e: "😐", l: "Sedang" },
-  { v: "4", e: "😟", l: "Tinggi" },
-  { v: "5", e: "😫", l: "Sangat tinggi" },
-];
-
 function MoodTab({ rows }: { rows: MoodLog[] }) {
   const [state, actionDispatch, actionPending] = useActionState(addMoodAction, null);
   const action = useNoResetSubmit(actionDispatch);
-  const [stress, setStress] = useState("2");
-  const ref = useActionFeedback(state);
+  const [checked, setChecked] = useState<string[]>([]);
+  const ref = useActionFeedback(state, () => setChecked([]));
+  const level = stressLevel(stressLevelFromCount(checked.length));
+  const toggle = (k: string) => setChecked((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   return (
     <>
-      <FormCard title="Bagaimana tingkat stres Anda?" desc="Stres memicu lonjakan tekanan darah sementara." icon={Smile} tile="bg-heart-soft text-heart">
+      <FormCard title="Cek gejala stres Anda" desc="Centang yang Anda rasakan hari ini atau beberapa hari terakhir." icon={Smile} tile="bg-heart-soft text-heart">
         <form ref={ref} onSubmit={action} className="space-y-5">
-          <input type="hidden" name="stress" value={stress} />
-          <div className="grid grid-cols-5 gap-2">
-            {MOODS.map((m) => (
-              <button key={m.v} type="button" onClick={() => setStress(m.v)}
-                className={cn("flex flex-col items-center gap-1 rounded-2xl border-2 p-2.5 transition active:scale-95",
-                  stress === m.v ? "border-primary bg-accent" : "border-transparent bg-secondary/60")}>
-                <span className="text-3xl">{m.e}</span>
-                <span className="text-[10px] font-semibold leading-tight text-muted-foreground">{m.l}</span>
-              </button>
-            ))}
+          {checked.map((k) => <input key={k} type="hidden" name="symptoms" value={k} />)}
+          {STRESS_DOMAINS.map((d) => (
+            <fieldset key={d.key} className="space-y-2">
+              <legend className="mb-1.5 text-sm font-semibold">{d.emoji} {d.label} <span className="text-xs font-normal text-muted-foreground">· {d.desc}</span></legend>
+              {STRESS_ITEMS.filter((i) => i.domain === d.key).map((i) => {
+                const on = checked.includes(i.key);
+                return (
+                  <button key={i.key} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(i.key)}
+                    className={cn("flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left text-sm transition active:scale-[0.99]",
+                      on ? "border-primary bg-accent" : "border-transparent bg-secondary/60")}>
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-md border-2 text-[11px] font-bold",
+                      on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>{on ? "✓" : ""}</span>
+                    <span className="leading-snug">{i.text}</span>
+                  </button>
+                );
+              })}
+            </fieldset>
+          ))}
+          <div className="flex items-center gap-3 rounded-2xl bg-secondary/60 p-3">
+            <span className="text-3xl">{level.e}</span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">Stres {level.l.toLowerCase()} <span className="font-normal text-muted-foreground">({level.v}/5)</span></div>
+              <div className="text-xs text-muted-foreground">{checked.length} dari {STRESS_ITEMS.length} gejala dicentang</div>
+            </div>
           </div>
-          {Number(stress) >= 4 && (
-            <p className="rounded-2xl bg-ai-soft p-3 text-xs leading-relaxed text-foreground/80">Coba latihan napas 4-7-8 di menu <a href="/info?tab=relaksasi" className="font-semibold text-ai underline">Relaksasi</a> selama 3 menit.</p>
+          {level.v >= 4 && (
+            <p className="rounded-2xl bg-ai-soft p-3 text-xs leading-relaxed text-foreground/80">Coba latihan napas 4-7-8 di menu <a href="/info?tab=relaksasi" className="font-semibold text-ai underline">Relaksasi</a> selama 3 menit, dan ceritakan ke Ners Counselor Anda.</p>
           )}
-          <Field label="Apa yang dirasakan? (opsional)" htmlFor="note"><Input id="note" name="note" placeholder="mis. banyak kerjaan, kurang tidur" maxLength={300} /></Field>
+          <Field label="Apa pemicunya? (opsional)" htmlFor="note"><Input id="note" name="note" placeholder="mis. banyak kerjaan, kurang tidur" maxLength={300} /></Field>
           <WhenField />
           <SubmitButton pending={actionPending} size="lg">Simpan</SubmitButton>
+          <details className="rounded-2xl bg-secondary/40 p-3 text-xs leading-relaxed text-muted-foreground">
+            <summary className="cursor-pointer font-semibold text-foreground/80">Dasar ceklis & cara menilai</summary>
+            <div className="mt-2 space-y-2">
+              <p>{STRESS_DISCLAIMER}</p>
+              <p>Tingkat stres dihitung dari jumlah gejala: {STRESS_LEVELS.map((l) => `${l.l.toLowerCase()} ${l.range}`).join(", ")}.</p>
+              <p>{STRESS_CITATION}</p>
+              <ul className="list-disc space-y-1 pl-4">{STRESS_REFERENCES.map((r) => <li key={r}>{r}</li>)}</ul>
+            </div>
+          </details>
         </form>
       </FormCard>
       <History kind="mood" empty="Belum ada catatan stres."
-        rows={rows.map((r) => ({
-          id: r.id, at: r.logged_at, title: `${MOODS[r.stress - 1]?.e} Stres ${MOODS[r.stress - 1]?.l.toLowerCase()} (${r.stress}/5)`, sub: r.note ?? undefined,
-          icon: <Smile className="size-[18px]" />, tile: "bg-heart-soft text-heart",
-        }))} />
+        rows={rows.map((r) => {
+          const l = stressLevel(r.stress);
+          const dom = domainSummary(r.symptoms);
+          const sub = [r.symptoms ? `${r.symptoms.length} gejala${dom ? ` (${dom})` : ""}` : null, r.note].filter(Boolean).join(" · ");
+          return {
+            id: r.id, at: r.logged_at, title: `${l.e} Stres ${l.l.toLowerCase()} (${r.stress}/5)`, sub: sub || undefined,
+            icon: <Smile className="size-[18px]" />, tile: "bg-heart-soft text-heart",
+          };
+        })} />
     </>
   );
 }

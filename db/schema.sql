@@ -117,3 +117,6 @@ CREATE TABLE IF NOT EXISTS tension_track.lab_results (
   measured_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS lab_user_time ON tension_track.lab_results(user_id, measured_at DESC);
+
+-- v2.3: tingkat stres dihitung dari ceklis gejala (4 domain). Simpan kunci gejala yang dicentang.
+ALTER TABLE tension_track.mood_logs ADD COLUMN IF NOT EXISTS symptoms text[];
