@@ -52,6 +52,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
           )}
           {viewer.is_admin && (
             <AdminControls userId={patient.id} role={patient.role} nurseId={patient.nurse_id} isSelf={patient.id === viewer.id}
+              name={patient.name} email={patient.email} phone={patient.phone}
               nurses={nurses.map((n) => ({ id: n.id, name: n.name }))} />
           )}
         </div>

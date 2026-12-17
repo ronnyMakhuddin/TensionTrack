@@ -23,6 +23,13 @@ export default function LoginPage() {
         {state?.message && !state.ok && <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">{state.message}</p>}
         <SubmitButton pending={actionPending} size="lg">Masuk</SubmitButton>
       </form>
+      <details className="group mt-4 rounded-2xl bg-secondary/60 px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-semibold text-primary">Lupa kata sandi?</summary>
+        <p className="mt-2 text-muted-foreground">
+          Hubungi Ners Counselor Anda atau admin program. Admin akan membuatkan kata sandi sementara;
+          setelah berhasil masuk, segera ganti di menu Profil &rarr; Ganti kata sandi.
+        </p>
+      </details>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Belum punya akun? <Link href="/daftar" className="font-semibold text-primary">Daftar gratis</Link>
       </p>

@@ -1,5 +1,7 @@
 "use server";
 
+import { randomInt } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { getSql } from "@/lib/db";
@@ -31,4 +33,19 @@ export async function assignNurseAction(patientId: string, nurseId: string | nul
   await sql`UPDATE tension_track.users SET nurse_id = ${nurseId} WHERE id = ${patientId}`;
   revalidatePath("/", "layout");
   return { ok: true, message: nurseId ? "Ners Counselor ditugaskan." : "Penugasan ners dilepas." };
+}
+
+// Tanpa huruf/angka yang mirip (0/O, 1/l/I) agar mudah dibacakan lewat WA/telepon.
+const TEMP_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/** Admin: buat kata sandi sementara untuk pengguna yang lupa kata sandi. */
+export async function resetPasswordAction(userId: string) {
+  const admin = await requireAdmin();
+  if (userId === admin.id) return { ok: false, message: "Ganti kata sandi Anda sendiri lewat menu Profil." };
+  const temp = Array.from({ length: 8 }, () => TEMP_CHARS[randomInt(TEMP_CHARS.length)]).join("");
+  const sql = getSql();
+  const rows = await sql`UPDATE tension_track.users SET password_hash = ${await bcrypt.hash(temp, 10)}
+    WHERE id = ${userId} RETURNING id`;
+  if (!rows.length) return { ok: false, message: "Pengguna tidak ditemukan." };
+  return { ok: true, message: "Kata sandi sementara dibuat.", password: temp };
 }
