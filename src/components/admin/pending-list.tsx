@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, MessageCircle, X } from "lucide-react";
-import { approveUserAction, rejectUserAction } from "@/actions/admin";
+import { Check, MessageCircle, Stethoscope, X } from "lucide-react";
+import { approveAsNurseAction, approveUserAction, rejectUserAction } from "@/actions/admin";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { relativeTime } from "@/lib/format";
@@ -80,6 +80,15 @@ function PendingItem({ row, nurses, isAdmin, viewerName }: { row: PendingRow; nu
         <Button size="sm" disabled={pending} onClick={() => run(() => approveUserAction(row.id, nurseId || null))}>
           <Check /> Setujui
         </Button>
+        {isAdmin && (
+          <Button size="sm" variant="outline" disabled={pending}
+            onClick={() => {
+              if (!confirm(`Setujui ${row.name} sebagai Ners Counselor? Ia akan dapat melihat data pasien dampingannya.`)) return;
+              run(() => approveAsNurseAction(row.id));
+            }}>
+            <Stethoscope /> Setujui sebagai ners
+          </Button>
+        )}
         {!rejected && (
           <Button size="sm" variant="outline" disabled={pending} className="text-destructive hover:bg-destructive/10"
             onClick={() => {

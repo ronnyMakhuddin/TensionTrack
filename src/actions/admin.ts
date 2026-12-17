@@ -84,3 +84,15 @@ export async function rejectUserAction(userId: string) {
   revalidatePath("/", "layout");
   return { ok: true, message: `Pendaftaran ${rows[0].name} ditolak.` };
 }
+
+/** Admin: setujui pendaftar sebagai Ners Counselor (bukan pasien). */
+export async function approveAsNurseAction(userId: string) {
+  const admin = await requireAdmin();
+  const rows = await getSql()`UPDATE tension_track.users
+    SET status = 'aktif', role = 'ners', nurse_id = NULL, reviewed_by = ${admin.id}, reviewed_at = now()
+    WHERE id = ${userId} AND role = 'pasien' AND status IN ('menunggu', 'ditolak')
+    RETURNING name`;
+  if (!rows.length) return { ok: false, message: "Pendaftar tidak ditemukan atau sudah diproses." };
+  revalidatePath("/", "layout");
+  return { ok: true, message: `${rows[0].name} disetujui sebagai Ners Counselor.` };
+}
